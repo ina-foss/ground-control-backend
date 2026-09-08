@@ -23,6 +23,10 @@ services:
       - GC_SERVER_PORT=8000
       - GC_DEBUG=true
       - GC_LOG_LEVEL=info
+      # Local-only: lets the Alembic migrations seed the roles and grant them
+      # to the default admin user. Never set this in staging/production.
+      - GC_ENVIRONMENT=local
+      - GC_LOCAL_ADMIN_EMAIL=admin@localhost.com
 
       # Database Configuration
       - GC_DB_SERVER=postgresql+psycopg2
