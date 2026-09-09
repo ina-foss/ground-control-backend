@@ -52,6 +52,7 @@ from ina_ground_control.schemas.task_schemas import (
 from ina_ground_control.services.annotation_service import create_annotation_crud
 from ina_ground_control.services.media_service import create_media_crud
 from ina_ground_control.services.task_service import (
+    activate_tasks_crud,
     count_tasks_by_step_crud,
     create_task_crud,
     delete_task_crud,
@@ -412,6 +413,28 @@ def delete_task(
 def update_task_status(task_id: int, status: Status, db: Session = Depends(get_db)):
     task = update_task_status_crud(db, task_id, status)
     return task
+
+
+@router.patch("/tasks/activate", response_model=List[TaskListDto])
+def activate_tasks(
+    tasks_ids: List[int],
+    db: Session = Depends(get_db),
+) -> List[TaskListDto]:
+    """
+    Activate a list of tasks.
+
+    A DRAFT task becomes PENDING, a SKIPPED task is restored to its previous
+    status along with its annotations.
+
+    Args:
+        tasks_ids (List[int]): The unique identifiers of the tasks to activate.
+
+    Returns:
+        List[TaskListDto]: The activated tasks.
+    Raises:
+        GroundControlException: If one of the tasks is not found.
+    """
+    return activate_tasks_crud(db, tasks_ids)
 
 
 @router.post("/tasks/status", response_model=List[int])

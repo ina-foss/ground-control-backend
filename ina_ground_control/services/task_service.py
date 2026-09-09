@@ -493,43 +493,67 @@ def update_tasks_status_crud(
     return updated_task_ids
 
 
-def activate_task_crud(db: Session, task_id: int) -> Task:
+def activate_tasks_crud(db: Session, tasks_ids: List[int]) -> List[Task]:
     """
-    Activate a task.
+    Activate a list of tasks.
     - DRAFT      -> PENDING
     - SKIPPED    -> restore to previous_status (fallback to PENDING)
       and restore annotations to their previous status
+
+    Args:
+        db (Session): Database session.
+        tasks_ids (List[int]): IDs of the tasks to activate.
+
+    Returns:
+        List[Task]: The activated Task objects, in the requested order.
+
+    Raises:
+        GroundControlException: If one of the tasks does not exist.
     """
-    task = get_task_by_id(db, task_id)
-    if not task:
-        raise GroundControlException(
-            ErrorCode.RESOURCE_NOT_FOUND,
-            resource="Task",
-            id=task_id,
-        )
+    if not tasks_ids:
+        return []
 
-    if task.status == Status.DRAFT:
-        task.status = Status.PENDING
-        task.updated_at = func.now()
+    tasks = [get_task_by_id(db, task_id) for task_id in tasks_ids]
+    for task_id, task in zip(tasks_ids, tasks):
+        if not task:
+            raise GroundControlException(
+                ErrorCode.RESOURCE_NOT_FOUND,
+                resource="Task",
+                id=task_id,
+            )
 
-    elif task.status == Status.SKIPPED:
-        for annotation in task.annotations or []:
-            assert annotation.previous_status is not None
-            annotation.annotation_status = annotation.previous_status
-            annotation.previous_status = None
-            annotation.skipped_by = None  # type: ignore[assignment]
-            annotation.updated_at = func.now()  # type: ignore[assignment]
+    for task in tasks:
+        if task.status == Status.DRAFT:
+            task.status = Status.PENDING
+            task.updated_at = func.now()
 
-        assert task.previous_status is not None
-        task.status = task.previous_status
-        task.previous_status = None
-        task.updated_at = func.now()
+        elif task.status == Status.SKIPPED:
+            for annotation in task.annotations or []:
+                annotation.annotation_status = (
+                    annotation.previous_status or Status.PENDING
+                )
+                annotation.previous_status = None
+                annotation.skipped_by = None  # type: ignore[assignment]
+                annotation.updated_at = func.now()  # type: ignore[assignment]
+
+            task.status = task.previous_status or Status.PENDING
+            task.previous_status = None
+            task.updated_at = func.now()
 
     db.commit()
-    db.refresh(task)
-    assert task.step_id is not None
-    recalculate_step_status(db, task.step_id)
-    return task
+
+    # Tasks may span several steps: recalculate each impacted step once.
+    step_ids = []
+    for task in tasks:
+        db.refresh(task)
+        assert task.step_id is not None
+        if task.step_id not in step_ids:
+            step_ids.append(task.step_id)
+
+    for step_id in step_ids:
+        recalculate_step_status(db, step_id)
+
+    return tasks
 
 
 def recalculate_task_status(db: Session, task_id: int):
