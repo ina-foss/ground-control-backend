@@ -177,6 +177,35 @@ class TaskSearchField(str, Enum):
     DOCUMENTATION = "documentation"
 
 
+class ProjectSearchField(str, Enum):
+    """
+    Enum representing the project textual fields that can be searched.
+
+    ``NAME`` is the public name of the project title column (``Project.title``);
+    the mapping to the actual column lives in ``ProjectSearchService``.
+    """
+
+    NAME = "name"
+    DESCRIPTION = "description"
+
+
+class ProjectSortOrder(str, Enum):
+    """
+    Enum representing the ordering applied to a project listing.
+
+    Attributes:
+        NEWEST_FIRST (str): Most recently created first (``created_at`` DESC).
+        OLDEST_FIRST (str): Oldest created first (``created_at`` ASC).
+        NAME_ASC (str): Alphabetical on the project name/title (A -> Z).
+        NAME_DESC (str): Reverse alphabetical on the project name/title (Z -> A).
+    """
+
+    NEWEST_FIRST = "newest_first"
+    OLDEST_FIRST = "oldest_first"
+    NAME_ASC = "name_asc"
+    NAME_DESC = "name_desc"
+
+
 class SearchMode(str, Enum):
     """
     Enum representing how the text search is performed.

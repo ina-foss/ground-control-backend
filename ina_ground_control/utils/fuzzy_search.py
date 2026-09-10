@@ -8,7 +8,7 @@ by allowing for typos, partial matches, accent-insensitive matching, and similar
 import logging
 import unicodedata
 from dataclasses import dataclass
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from rapidfuzz import fuzz
 
@@ -23,26 +23,68 @@ def strip_accents(text: str) -> str:
 
 @dataclass
 class FuzzySearchResult:
-    """Container for fuzzy search results with scoring information."""
+    """Container for fuzzy search results with scoring information.
+
+    Attributes:
+        item: The matched item.
+        score: The raw similarity score of ``matched_field`` (0-100), the value
+            compared against the engine's ``min_score``.
+        matched_field: The field that produced the best (weighted) score.
+        weighted_score: The score once the field weight is applied; ``None`` when
+            no weighting is in play, in which case ``score`` is used for ranking.
+    """
 
     item: Any
     score: float
     matched_field: str
+    weighted_score: Optional[float] = None
+
+    @property
+    def ranking_score(self) -> float:
+        """Score used to rank the results (weighted when a weighting applies)."""
+        return self.score if self.weighted_score is None else self.weighted_score
 
 
 class FuzzySearchEngine:
     """
-    Engine for performing fuzzy search operations on tasks.
+    Engine for performing fuzzy search operations on a list of items.
 
     Handles fuzzy string matching with accent normalization,
     allowing for typos and partial matches.
+
+    The searchable attributes default to the ``Task`` ones, but any other entity
+    can be searched by passing ``searchable_fields`` (e.g. the projects' title /
+    description). ``field_weights`` lets a field weigh more than the others in
+    the ranking, so a match on a "main" field (a title/name) is ranked above an
+    equally good match on a secondary field (a description).
     """
 
     # Task fields that can be fuzzy-searched (and the default when none is given).
     SEARCHABLE_FIELDS: Tuple[str, ...] = ("name", "instruction", "documentation")
 
-    def __init__(self, min_score: float = 75.0):
+    def __init__(
+        self,
+        min_score: float = 75.0,
+        searchable_fields: Optional[Iterable[str]] = None,
+        field_weights: Optional[Dict[str, float]] = None,
+    ):
+        """Configure the engine.
+
+        Args:
+            min_score: Minimum (unweighted) similarity score for an item to match.
+            searchable_fields: Attribute names the engine may search. Defaults to
+                the task fields (:data:`SEARCHABLE_FIELDS`).
+            field_weights: Optional per-field ranking multipliers. Fields without
+                an entry weigh ``1.0``. Weights only affect the ranking, never
+                whether an item matches.
+        """
         self.min_score = min_score
+        self.searchable_fields: Tuple[str, ...] = (
+            tuple(searchable_fields)
+            if searchable_fields is not None
+            else self.SEARCHABLE_FIELDS
+        )
+        self.field_weights: Dict[str, float] = field_weights or {}
 
     def _resolve_search_fields(
         self, search_fields: Optional[List[str]]
@@ -50,7 +92,7 @@ class FuzzySearchEngine:
         """Validate ``search_fields`` and fall back to all searchable fields.
 
         Args:
-            search_fields: Subset of :data:`SEARCHABLE_FIELDS` to search, or
+            search_fields: Subset of :attr:`searchable_fields` to search, or
                 ``None`` to search them all.
 
         Returns:
@@ -60,13 +102,13 @@ class FuzzySearchEngine:
             ValueError: If any provided field is not searchable.
         """
         if search_fields is None:
-            return self.SEARCHABLE_FIELDS
+            return self.searchable_fields
 
-        invalid = [f for f in search_fields if f not in self.SEARCHABLE_FIELDS]
+        invalid = [f for f in search_fields if f not in self.searchable_fields]
         if invalid:
             raise ValueError(
                 f"Invalid search field(s): {invalid}. "
-                f"Allowed fields: {list(self.SEARCHABLE_FIELDS)}"
+                f"Allowed fields: {list(self.searchable_fields)}"
             )
         return tuple(search_fields)
 
@@ -77,16 +119,19 @@ class FuzzySearchEngine:
         search_fields: Optional[List[str]] = None,
     ) -> List[FuzzySearchResult]:
         """
-        Search through the tasks' textual fields using fuzzy matching.
+        Search through the items' textual fields using fuzzy matching.
 
         Args:
-            tasks: The tasks to search.
+            tasks: The items to search (tasks by default, any entity exposing the
+                configured ``searchable_fields``).
             search_query: The query string.
-            search_fields: Subset of ``name``/``instruction``/``documentation`` to
-                search. When ``None`` (default) all three are searched.
+            search_fields: Subset of :attr:`searchable_fields` to search. When
+                ``None`` (default) all of them are searched.
 
         Returns:
-            FuzzySearchResult list sorted by score (highest first).
+            FuzzySearchResult list sorted by (weighted) score, highest first. The
+            sort is stable, so items with an equal score keep the order in which
+            they were passed in (typically the caller's SQL ``ORDER BY``).
 
         Raises:
             ValueError: If ``search_fields`` contains an unsupported field name.
@@ -99,27 +144,35 @@ class FuzzySearchEngine:
         search_query_lower = search_query.lower().strip()
 
         for task in tasks:
-            best_score = 0
+            best_score = 0.0
+            best_weighted = 0.0
             best_field = None
 
-            # Search across the requested textual fields.
+            # Search across the requested textual fields. The best field is the
+            # one with the highest weighted score, so a weighted "main" field
+            # (e.g. a name/title) wins over an equally good secondary match.
             for field in fields:
                 value = getattr(task, field, None)
                 if not value:
                     continue
                 score = self._best_score(search_query_lower, value.lower())
-                if score > best_score:
+                weighted = score * self.field_weights.get(field, 1.0)
+                if weighted > best_weighted:
                     best_score = score
+                    best_weighted = weighted
                     best_field = field
 
-            if best_score >= self.min_score:
+            if best_field is not None and best_score >= self.min_score:
                 results.append(
                     FuzzySearchResult(
-                        item=task, score=best_score, matched_field=best_field
+                        item=task,
+                        score=best_score,
+                        matched_field=best_field,
+                        weighted_score=best_weighted if self.field_weights else None,
                     )
                 )
 
-        results.sort(key=lambda x: x.score, reverse=True)
+        results.sort(key=lambda x: x.ranking_score, reverse=True)
 
         logger.debug(
             "Fuzzy search for '%s' found %d results (threshold: %.1f)",

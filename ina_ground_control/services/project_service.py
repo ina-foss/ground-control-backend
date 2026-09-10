@@ -17,7 +17,7 @@ from sqlalchemy import asc, case, func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ina_ground_control import logger
-from ina_ground_control.constants.enums import Status
+from ina_ground_control.constants.enums import ProjectSortOrder, Status
 from ina_ground_control.constants.roles import Permission
 from ina_ground_control.exception.exceptions import ErrorCode, GroundControlException
 from ina_ground_control.models.annotation_model import Annotation
@@ -29,6 +29,10 @@ from ina_ground_control.models.project_model import Project
 from ina_ground_control.models.step_model import Step
 from ina_ground_control.models.task_model import Task
 from ina_ground_control.schemas.project_schemas import ProjectBaseDto, ProjectUpdateDto
+from ina_ground_control.services.project_search_service import (
+    ProjectFilters,
+    ProjectSearchService,
+)
 
 
 def get_relevant_task_for_user(project, user_email: str):
@@ -102,25 +106,39 @@ def get_relevant_task_for_user(project, user_email: str):
     return project
 
 
-def get_projects_count(db: Session) -> int:
+def get_projects_count(db: Session, filters: ProjectFilters | None = None) -> int:
     """
-    Get the total count of projects in the database.
+    Get the count of projects matching the given filters.
 
     Parameters:
     db (Session): The database session used for querying.
+    filters (ProjectFilters | None): The cumulative search/filter criteria.
+        ``None`` (default) counts every project, as before.
 
     Returns:
-    int: The total number of projects.
+    int: The number of matching projects.
     """
-    return db.query(func.count(Project.id)).scalar()
+    return ProjectSearchService(db, filters=filters).count()
 
 
 def get_projects_summary(
-    db: Session, request: Request, skip: int = 0, limit: int = 100
+    db: Session,
+    request: Request,
+    skip: int = 0,
+    limit: int = 100,
+    filters: ProjectFilters | None = None,
+    sort_order: ProjectSortOrder | None = None,
 ):
     """
     Optimized query for project summary - only fetches required fields.
     Uses a subquery for steps_count instead of loading all steps.
+
+    The optional ``filters``/``sort_order`` are delegated to
+    :class:`ProjectSearchService`, which applies them (and the pagination) at the
+    database level: ``WHERE`` -> ``ORDER BY`` -> ``LIMIT``/``OFFSET``. Omitting
+    them keeps the historical behaviour, except that the rows are now returned in
+    a deterministic order (newest first by default) instead of the database's
+    arbitrary one.
     """
     start = time.perf_counter()
 
@@ -132,20 +150,19 @@ def get_projects_summary(
         .scalar_subquery()
     )
 
-    # Fetch only the columns we need plus the steps count
-    results = (
-        db.query(
-            Project.id,
-            Project.created_at,
-            Project.created_by,
-            Project.title,
-            Project.description,
-            Project.status,
-            steps_count_subquery.label("steps_count"),
-        )
-        .offset(skip)
-        .limit(limit)
-        .all()
+    # Fetch only the columns we need plus the steps count. ``title`` and
+    # ``description`` are selected, so the fuzzy ranking can read them back.
+    base_query = db.query(
+        Project.id,
+        Project.created_at,
+        Project.created_by,
+        Project.title,
+        Project.description,
+        Project.status,
+        steps_count_subquery.label("steps_count"),
+    )
+    results = ProjectSearchService(db, filters=filters, sort_order=sort_order).fetch(
+        base_query, skip=skip, limit=limit
     )
     logger.info("DB query (summary) took %.3fs", time.perf_counter() - start)
 
@@ -308,20 +325,25 @@ def _get_relevant_tasks_for_projects(
     return result
 
 
-def get_projects(db: Session, request: Request, skip: int = 0, limit: int = 100):
+def get_projects(
+    db: Session,
+    request: Request,
+    skip: int = 0,
+    limit: int = 100,
+    filters: ProjectFilters | None = None,
+    sort_order: ProjectSortOrder | None = None,
+):
+    """Retrieve the paginated projects, with the same filters/ordering as the summary."""
     start = time.perf_counter()
-    projects = (
-        db.query(Project)
-        .options(
-            selectinload(Project.steps)
-            .selectinload(Step.tasks)
-            .selectinload(Task.annotations),
-            selectinload(Project.medias),
-            selectinload(Project.tags),
-        )
-        .offset(skip)
-        .limit(limit)
-        .all()
+    base_query = db.query(Project).options(
+        selectinload(Project.steps)
+        .selectinload(Step.tasks)
+        .selectinload(Task.annotations),
+        selectinload(Project.medias),
+        selectinload(Project.tags),
+    )
+    projects = ProjectSearchService(db, filters=filters, sort_order=sort_order).fetch(
+        base_query, skip=skip, limit=limit
     )
     logger.info("DB query took %.3fs", time.perf_counter() - start)
 
