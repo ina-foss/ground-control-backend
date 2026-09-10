@@ -78,31 +78,31 @@ def test_unauthenticated_user_gets_the_default(session_factory):
 def test_choice_survives_logout_and_login(session_factory):
     # Session 1: the user selects A-Z.
     session = session_factory()
-    set_project_sort_order(session, USER_A, ProjectSortOrder.NAME_ASC)
+    set_project_sort_order(session, USER_A, ProjectSortOrder.TITLE_ASC)
     session.close()
 
     # Session 2 (new login): the choice is restored.
     session = session_factory()
-    assert get_project_sort_order(session, USER_A) == ProjectSortOrder.NAME_ASC
+    assert get_project_sort_order(session, USER_A) == ProjectSortOrder.TITLE_ASC
     session.close()
 
 
 def test_preferences_are_individual(session_factory):
     session = session_factory()
-    set_project_sort_order(session, USER_A, ProjectSortOrder.NAME_ASC)
+    set_project_sort_order(session, USER_A, ProjectSortOrder.TITLE_ASC)
     set_project_sort_order(session, USER_B, ProjectSortOrder.NEWEST_FIRST)
     session.close()
 
     session = session_factory()
     # Each user keeps their own choice: nothing is shared/global.
-    assert get_project_sort_order(session, USER_A) == ProjectSortOrder.NAME_ASC
+    assert get_project_sort_order(session, USER_A) == ProjectSortOrder.TITLE_ASC
     assert get_project_sort_order(session, USER_B) == ProjectSortOrder.NEWEST_FIRST
     session.close()
 
 
 def test_choice_can_be_updated_without_creating_a_second_row(session_factory):
     session = session_factory()
-    set_project_sort_order(session, USER_A, ProjectSortOrder.NAME_ASC)
+    set_project_sort_order(session, USER_A, ProjectSortOrder.TITLE_ASC)
     set_project_sort_order(session, USER_A, ProjectSortOrder.OLDEST_FIRST)
     session.close()
 
@@ -122,16 +122,16 @@ def test_explicit_sort_order_is_persisted_then_restored(session_factory):
 
     # The user selects Z-A on the listing ...
     resolved = _resolve_sort_order(
-        session, _request(USER_A), ProjectSortOrder.NAME_DESC
+        session, _request(USER_A), ProjectSortOrder.TITLE_DESC
     )
-    assert resolved == ProjectSortOrder.NAME_DESC
+    assert resolved == ProjectSortOrder.TITLE_DESC
     session.close()
 
     # ... and a later refresh (no explicit choice) restores it.
     session = session_factory()
     assert (
         _resolve_sort_order(session, _request(USER_A), None)
-        == ProjectSortOrder.NAME_DESC
+        == ProjectSortOrder.TITLE_DESC
     )
     # Another user is not impacted.
     assert (
@@ -151,8 +151,8 @@ def test_resolution_falls_back_to_the_default(session_factory):
     # An unauthenticated request resolves too, without persisting anything.
     anonymous = SimpleNamespace(scope={})
     assert (
-        _resolve_sort_order(session, anonymous, ProjectSortOrder.NAME_ASC)
-        == ProjectSortOrder.NAME_ASC
+        _resolve_sort_order(session, anonymous, ProjectSortOrder.TITLE_ASC)
+        == ProjectSortOrder.TITLE_ASC
     )
     assert get_user_preference(session, USER_A) is None
 

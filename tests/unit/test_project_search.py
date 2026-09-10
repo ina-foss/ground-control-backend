@@ -77,9 +77,9 @@ def _project(title, description, **kwargs):
 
 
 def _seed_projects(db: Session) -> None:
-    """Seed 4 projects with distinct names, descriptions, dates and statuses.
+    """Seed 4 projects with distinct titles, descriptions, dates and statuses.
 
-    Only "Corpus radio" and "Corpus TV" carry "corpus" in their name; the word
+    Only "Corpus radio" and "Corpus TV" carry "corpus" in their title; the word
     "sonore" only lives in a description, so the per-field search can be
     asserted precisely.
     """
@@ -134,8 +134,8 @@ def _titles(db, request, **kwargs):
 # --------------------------------------------------------------------------- #
 # A. Search                                                                    #
 # --------------------------------------------------------------------------- #
-def test_search_on_name_is_partial_and_case_insensitive(db_session, request_stub):
-    filters = ProjectFilters(search="corpus", search_fields=["name"])
+def test_search_on_title_is_partial_and_case_insensitive(db_session, request_stub):
+    filters = ProjectFilters(search="corpus", search_fields=["title"])
 
     assert set(_titles(db_session, request_stub, filters=filters)) == {
         "Corpus radio",
@@ -151,8 +151,8 @@ def test_search_on_description(db_session, request_stub):
     assert get_projects_count(db_session, filters=filters) == 1
 
 
-def test_default_search_covers_name_and_description(db_session, request_stub):
-    # "corpus" is in two names and in one description -> the three of them match.
+def test_default_search_covers_title_and_description(db_session, request_stub):
+    # "corpus" is in two titles and in one description -> the three of them match.
     filters = ProjectFilters(search="corpus")
 
     assert set(_titles(db_session, request_stub, filters=filters)) == {
@@ -163,10 +163,10 @@ def test_default_search_covers_name_and_description(db_session, request_stub):
     assert get_projects_count(db_session, filters=filters) == 3
 
 
-def test_name_is_the_priority_field_of_the_ranking(db_session, request_stub):
-    # Same text in one project's name and in another one's description. Even with
-    # an A-Z ordering (which would put "Aaa ..." first), the name match is ranked
-    # first because the name weighs more than the description.
+def test_title_is_the_priority_field_of_the_ranking(db_session, request_stub):
+    # Same text in one project's title and in another one's description. Even with
+    # an A-Z ordering (which would put "Aaa ..." first), the title match is ranked
+    # first because the title weighs more than the description.
     db_session.add_all(
         [
             _project("Zzz Archive sonore", "rien", created_at=NOW),
@@ -182,7 +182,7 @@ def test_name_is_the_priority_field_of_the_ranking(db_session, request_stub):
         db_session,
         request_stub,
         filters=filters,
-        sort_order=ProjectSortOrder.NAME_ASC,
+        sort_order=ProjectSortOrder.TITLE_ASC,
     )
 
     assert titles[:2] == ["Zzz Archive sonore", "Aaa autre"]
@@ -227,9 +227,10 @@ def test_search_without_result(db_session, request_stub):
 
 
 def test_invalid_search_field_raises(db_session):
+    # Only ``title``/``description`` are searchable columns of a project.
     with pytest.raises(ValueError, match="Invalid search field"):
         ProjectSearchService(
-            db_session, filters=ProjectFilters(search="x", search_fields=["title"])
+            db_session, filters=ProjectFilters(search="x", search_fields=["name"])
         ).count()
 
 
@@ -339,8 +340,8 @@ def test_sort_oldest_first(db_session, request_stub):
     ) == ["Corpus radio", "Archive photo", "corpus TV", "Base musique"]
 
 
-def test_sort_name_ascending_is_case_insensitive(db_session, request_stub):
-    assert _titles(db_session, request_stub, sort_order=ProjectSortOrder.NAME_ASC) == [
+def test_sort_title_ascending_is_case_insensitive(db_session, request_stub):
+    assert _titles(db_session, request_stub, sort_order=ProjectSortOrder.TITLE_ASC) == [
         "Archive photo",
         "Base musique",
         "Corpus radio",
@@ -348,8 +349,10 @@ def test_sort_name_ascending_is_case_insensitive(db_session, request_stub):
     ]
 
 
-def test_sort_name_descending(db_session, request_stub):
-    assert _titles(db_session, request_stub, sort_order=ProjectSortOrder.NAME_DESC) == [
+def test_sort_title_descending(db_session, request_stub):
+    assert _titles(
+        db_session, request_stub, sort_order=ProjectSortOrder.TITLE_DESC
+    ) == [
         "corpus TV",
         "Corpus radio",
         "Base musique",
@@ -368,7 +371,7 @@ def test_sorting_applies_to_the_filtered_set(db_session, request_stub):
         db_session,
         request_stub,
         filters=ProjectFilters(status=Status.DRAFT),
-        sort_order=ProjectSortOrder.NAME_ASC,
+        sort_order=ProjectSortOrder.TITLE_ASC,
     )
 
     assert titles == ["Corpus radio", "corpus TV"]
@@ -379,7 +382,7 @@ def test_sorting_applies_to_the_filtered_set(db_session, request_stub):
 # --------------------------------------------------------------------------- #
 @pytest.fixture()
 def paginated_session(db_session):
-    """Add enough projects to span several pages, with shuffled names/dates."""
+    """Add enough projects to span several pages, with shuffled titles/dates."""
     db_session.query(TagProject).delete()
     db_session.query(Project).delete()
     db_session.commit()
@@ -412,8 +415,8 @@ def paginated_session(db_session):
     [
         ProjectSortOrder.NEWEST_FIRST,
         ProjectSortOrder.OLDEST_FIRST,
-        ProjectSortOrder.NAME_ASC,
-        ProjectSortOrder.NAME_DESC,
+        ProjectSortOrder.TITLE_ASC,
+        ProjectSortOrder.TITLE_DESC,
     ],
 )
 def test_pages_follow_the_global_ordering(paginated_session, request_stub, sort_order):
@@ -446,14 +449,14 @@ def test_first_page_is_the_global_head_not_a_local_sort(
     assert _titles(
         paginated_session,
         request_stub,
-        sort_order=ProjectSortOrder.NAME_ASC,
+        sort_order=ProjectSortOrder.TITLE_ASC,
         skip=0,
         limit=3,
     ) == ["Alpha", "Bravo", "Charlie"]
     assert _titles(
         paginated_session,
         request_stub,
-        sort_order=ProjectSortOrder.NAME_DESC,
+        sort_order=ProjectSortOrder.TITLE_DESC,
         skip=0,
         limit=3,
     ) == ["Juliett", "India", "Hotel"]
@@ -477,7 +480,7 @@ def test_count_is_independent_from_the_page(paginated_session, request_stub):
 # --------------------------------------------------------------------------- #
 @pytest.fixture()
 def ties_session(db_session):
-    """Replace the seed with projects sharing the same date and the same name."""
+    """Replace the seed with projects sharing the same date and the same title."""
     db_session.query(TagProject).delete()
     db_session.query(Project).delete()
     db_session.commit()
@@ -496,8 +499,8 @@ def ties_session(db_session):
     [
         ProjectSortOrder.NEWEST_FIRST,
         ProjectSortOrder.OLDEST_FIRST,
-        ProjectSortOrder.NAME_ASC,
-        ProjectSortOrder.NAME_DESC,
+        ProjectSortOrder.TITLE_ASC,
+        ProjectSortOrder.TITLE_DESC,
     ],
 )
 def test_ties_are_broken_by_id(ties_session, request_stub, sort_order):
@@ -513,7 +516,7 @@ def test_ties_are_broken_by_id(ties_session, request_stub, sort_order):
         reverse=sort_order
         in (
             ProjectSortOrder.NEWEST_FIRST,
-            ProjectSortOrder.NAME_DESC,
+            ProjectSortOrder.TITLE_DESC,
         ),
     )
     assert ids == expected
@@ -565,7 +568,7 @@ def test_created_project_lands_at_its_alphabetical_position(db_session, request_
     db_session.add(_project("Base video", "tout frais", created_at=NOW))
     db_session.commit()
 
-    titles = _titles(db_session, request_stub, sort_order=ProjectSortOrder.NAME_ASC)
+    titles = _titles(db_session, request_stub, sort_order=ProjectSortOrder.TITLE_ASC)
 
     assert titles == [
         "Archive photo",
@@ -580,12 +583,12 @@ def test_created_project_lands_at_its_alphabetical_position(db_session, request_
 # I. Deletion                                                                  #
 # --------------------------------------------------------------------------- #
 def test_deletion_keeps_the_order_of_the_remaining_projects(db_session, request_stub):
-    before = _titles(db_session, request_stub, sort_order=ProjectSortOrder.NAME_ASC)
+    before = _titles(db_session, request_stub, sort_order=ProjectSortOrder.TITLE_ASC)
     deleted = db_session.query(Project).filter(Project.title == "Base musique").one()
 
     delete_project_crud(db_session, deleted.id)
 
-    after = _titles(db_session, request_stub, sort_order=ProjectSortOrder.NAME_ASC)
+    after = _titles(db_session, request_stub, sort_order=ProjectSortOrder.TITLE_ASC)
     assert after == [title for title in before if title != "Base musique"]
 
 
@@ -609,8 +612,8 @@ def test_deletion_does_not_reset_the_sort_order(db_session, request_stub):
     [
         ProjectSortOrder.NEWEST_FIRST,
         ProjectSortOrder.OLDEST_FIRST,
-        ProjectSortOrder.NAME_ASC,
-        ProjectSortOrder.NAME_DESC,
+        ProjectSortOrder.TITLE_ASC,
+        ProjectSortOrder.TITLE_DESC,
     ],
 )
 def test_successive_reads_are_identical(db_session, request_stub, sort_order):
@@ -620,10 +623,10 @@ def test_successive_reads_are_identical(db_session, request_stub, sort_order):
 
 
 def test_refresh_after_creation_keeps_the_selected_order(db_session, request_stub):
-    before = _titles(db_session, request_stub, sort_order=ProjectSortOrder.NAME_DESC)
+    before = _titles(db_session, request_stub, sort_order=ProjectSortOrder.TITLE_DESC)
     db_session.add(_project("Zoom", "nouveau", created_at=NOW))
     db_session.commit()
 
-    after = _titles(db_session, request_stub, sort_order=ProjectSortOrder.NAME_DESC)
+    after = _titles(db_session, request_stub, sort_order=ProjectSortOrder.TITLE_DESC)
 
     assert after == ["Zoom"] + before

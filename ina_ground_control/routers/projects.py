@@ -103,19 +103,19 @@ def _resolve_sort_order(
 def read_projects_summary(
     response: Response,
     request: Request,
-    search: str = Query(None, description="Text searched in the name or description"),
+    search: str = Query(None, description="Text searched in the title or description"),
     search_mode: SearchMode = Query(
         SearchMode.EXACT,
         description="'exact' (SQL substring) or 'fuzzy' (typo/accent tolerant)",
     ),
     search_fields: list[ProjectSearchField] = Query(
         default_factory=lambda: [
-            ProjectSearchField.NAME,
+            ProjectSearchField.TITLE,
             ProjectSearchField.DESCRIPTION,
         ],
         description=(
-            "Restrict the text search to these project fields (name/description). "
-            "Both are searched by default, the name being the priority field."
+            "Restrict the text search to these project fields (title/description). "
+            "Both are searched by default, the title being the priority field."
         ),
     ),
     min_score: float = Query(

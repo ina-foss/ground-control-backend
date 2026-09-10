@@ -181,11 +181,10 @@ class ProjectSearchField(str, Enum):
     """
     Enum representing the project textual fields that can be searched.
 
-    ``NAME`` is the public name of the project title column (``Project.title``);
-    the mapping to the actual column lives in ``ProjectSearchService``.
+    Values match the ``Project`` attribute names so they can be used directly.
     """
 
-    NAME = "name"
+    TITLE = "title"
     DESCRIPTION = "description"
 
 
@@ -196,14 +195,14 @@ class ProjectSortOrder(str, Enum):
     Attributes:
         NEWEST_FIRST (str): Most recently created first (``created_at`` DESC).
         OLDEST_FIRST (str): Oldest created first (``created_at`` ASC).
-        NAME_ASC (str): Alphabetical on the project name/title (A -> Z).
-        NAME_DESC (str): Reverse alphabetical on the project name/title (Z -> A).
+        TITLE_ASC (str): Alphabetical on the project title (A -> Z).
+        TITLE_DESC (str): Reverse alphabetical on the project title (Z -> A).
     """
 
     NEWEST_FIRST = "newest_first"
     OLDEST_FIRST = "oldest_first"
-    NAME_ASC = "name_asc"
-    NAME_DESC = "name_desc"
+    TITLE_ASC = "title_asc"
+    TITLE_DESC = "title_desc"
 
 
 class SearchMode(str, Enum):

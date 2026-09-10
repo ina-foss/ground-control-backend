@@ -49,36 +49,31 @@ from ina_ground_control.models.task_model import Task
 from ina_ground_control.schemas.project_schemas import ProjectBaseDto, ProjectUpdateDto
 from ina_ground_control.utils.fuzzy_search import FuzzySearchEngine
 
-# Public search field name -> searched column. ``name`` is the public name of
-# the project title, which is what the UI displays and sorts on.
+# Project textual columns that the ``search`` filter can target. The keys are the
+# public field names accepted by the API / services; the values are the columns.
+# They match the ``Project`` attribute names, so the fuzzy engine can read them
+# back directly from the ORM entities / column rows.
 PROJECT_SEARCH_COLUMNS = {
-    "name": Project.title,
+    "title": Project.title,
     "description": Project.description,
 }
 
-# Public search field name -> model/row attribute used by the fuzzy engine.
-_PROJECT_SEARCH_ATTRIBUTES = {
-    "name": "title",
-    "description": "description",
-}
-
-# Ranking weights of the fuzzy engine, keyed by row attribute. The name/title is
-# the priority field: a description match must be clearly better to be ranked
-# above a name match.
+# Ranking weights of the fuzzy engine. The title is the priority field: a
+# description match must be clearly better to be ranked above a title match.
 _PROJECT_FIELD_WEIGHTS = {"title": 1.0, "description": 0.85}
 
-# Default fields of the text search: name first, then description.
-DEFAULT_PROJECT_SEARCH_FIELDS = ("name", "description")
+# Default fields of the text search: title first, then description.
+DEFAULT_PROJECT_SEARCH_FIELDS = ("title", "description")
 
 # Ordering clauses per sort mode. Each mode ends with the primary key so the
 # ordering is total (deterministic and stable across refreshes) even when two
-# projects share the same creation date or the same name. ``lower(title)`` makes
+# projects share the same creation date or the same title. ``lower(title)`` makes
 # the alphabetical order case-insensitive and identical on every backend.
 _ORDER_BY_CLAUSES = {
     ProjectSortOrder.NEWEST_FIRST: (Project.created_at.desc(), Project.id.desc()),
     ProjectSortOrder.OLDEST_FIRST: (Project.created_at.asc(), Project.id.asc()),
-    ProjectSortOrder.NAME_ASC: (func.lower(Project.title).asc(), Project.id.asc()),
-    ProjectSortOrder.NAME_DESC: (func.lower(Project.title).desc(), Project.id.desc()),
+    ProjectSortOrder.TITLE_ASC: (func.lower(Project.title).asc(), Project.id.asc()),
+    ProjectSortOrder.TITLE_DESC: (func.lower(Project.title).desc(), Project.id.desc()),
 }
 
 
@@ -93,8 +88,8 @@ class ProjectFilters:
     Attributes:
         search: Text searched in the ``search_fields``.
         search_mode: ``EXACT`` (SQL ILIKE) or ``FUZZY`` (in memory, typo tolerant).
-        search_fields: Subset of ``name``/``description`` the search targets.
-            ``None`` searches both, name first.
+        search_fields: Subset of ``title``/``description`` the search targets.
+            ``None`` searches both, title first.
         min_score: Minimum similarity score (0-100) of the fuzzy search.
         project_ids: Restrict to this set of project ids.
         status: Exact match on the project status.
@@ -130,7 +125,7 @@ class ProjectSearchService:
     Responsibilities::
 
         ProjectSearchService
-            ├── text search (name, description — name first)
+            ├── text search (title, description — title first)
             ├── filters (status + the other project filters, all cumulative)
             ├── sorting (newest / oldest / A-Z / Z-A, in SQL)
             └── pagination (applied after the sorting)
@@ -165,7 +160,7 @@ class ProjectSearchService:
     # ------------------------------------------------------------------ #
     @staticmethod
     def _resolve_search_fields(search_fields: Optional[List[str]]) -> List[str]:
-        """Return the public field names to search, defaulting to name + description.
+        """Return the fields to search, defaulting to title + description.
 
         Raises:
             ValueError: If ``search_fields`` contains an unsupported field name.
@@ -251,7 +246,7 @@ class ProjectSearchService:
         Return the ``ORDER BY`` clauses of the selected sort order.
 
         The clauses always end with ``Project.id`` so two projects sharing the
-        same creation date (or the same name) are still ordered deterministically:
+        same creation date (or the same title) are still ordered deterministically:
         the order cannot change between two identical calls.
         """
         return _ORDER_BY_CLAUSES.get(
@@ -267,32 +262,27 @@ class ProjectSearchService:
             bool(self.filters.search) and self.filters.search_mode == SearchMode.FUZZY
         )
 
-    def _fuzzy_fields(self) -> List[str]:
-        """Translate the public search fields into row attributes."""
-        return [
-            _PROJECT_SEARCH_ATTRIBUTES[f]
-            for f in self._resolve_search_fields(self.filters.search_fields)
-        ]
-
     def rank(self, rows: List[Any]) -> List[Any]:
         """
         Rank ``rows`` by fuzzy relevance, best match first.
 
         ``rows`` must expose the ``title`` and ``description`` attributes (ORM
-        entities or a column query selecting them). The name/title is weighted
-        above the description, so with an equal similarity a name match is ranked
+        entities or a column query selecting them). The title is weighted above
+        the description, so with an equal similarity a title match is ranked
         first. The ranking is stable: rows with an equal score keep the order they
         were given in, i.e. the SQL ``ORDER BY`` of the selected sort order.
         """
         engine = FuzzySearchEngine(
             min_score=self.filters.min_score,
-            searchable_fields=_PROJECT_SEARCH_ATTRIBUTES.values(),
+            searchable_fields=tuple(PROJECT_SEARCH_COLUMNS),
             field_weights=_PROJECT_FIELD_WEIGHTS,
         )
         return [
             result.item
             for result in engine.search_tasks(
-                rows, self.filters.search or "", search_fields=self._fuzzy_fields()
+                rows,
+                self.filters.search or "",
+                search_fields=self._resolve_search_fields(self.filters.search_fields),
             )
         ]
 

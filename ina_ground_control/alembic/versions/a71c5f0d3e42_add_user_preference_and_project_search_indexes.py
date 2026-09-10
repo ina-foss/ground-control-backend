@@ -29,8 +29,8 @@ depends_on: Union[str, Sequence[str], None] = None
 PROJECT_SORT_ORDER_ENUM = sa.Enum(
     "NEWEST_FIRST",
     "OLDEST_FIRST",
-    "NAME_ASC",
-    "NAME_DESC",
+    "TITLE_ASC",
+    "TITLE_DESC",
     name="projectsortorder",
 )
 
