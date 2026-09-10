@@ -48,6 +48,7 @@ from ina_ground_control.schemas.project_schemas import (
     ProjectWithIdDto,
 )
 from ina_ground_control.services.project_service import (
+    ProjectFilters,
     _get_relevant_tasks_for_projects,
     archive_project_service,
     create_project_crud,
@@ -62,8 +63,37 @@ from ina_ground_control.services.project_service import (
     unarchive_project_service,
     update_project_crud,
 )
+from ina_ground_control.services.user_preference_service import (
+    get_project_sort_order,
+    set_project_sort_order,
+)
 
 router = APIRouter(tags=["project"])
+
+
+def _current_user_email(request: Request) -> str | None:
+    """Return the email of the authenticated user, or None when unauthenticated."""
+    user = request.scope.get("user")
+    return getattr(user, "email", None)
+
+
+def _resolve_sort_order(
+    db: Session, request: Request, sort_order: ProjectSortOrder | None
+) -> ProjectSortOrder:
+    """Resolve the ordering to apply and persist an explicit choice.
+
+    Precedence: the ordering explicitly requested by the caller, else the one the
+    user persisted previously, else the default (``created_at`` DESC, i.e. newest
+    first). An explicit choice is stored for the current user only, so it is
+    restored on the next call/session (and never shared between users).
+    """
+    user_email = _current_user_email(request)
+    if sort_order is None:
+        return get_project_sort_order(db, user_email)
+
+    if user_email and get_project_sort_order(db, user_email) != sort_order:
+        set_project_sort_order(db, user_email, sort_order)
+    return sort_order
 
 
 @router.get(
@@ -73,21 +103,124 @@ router = APIRouter(tags=["project"])
 def read_projects_summary(
     response: Response,
     request: Request,
+    search: str = Query(None, description="Text searched in the name or description"),
+    search_mode: SearchMode = Query(
+        SearchMode.EXACT,
+        description="'exact' (SQL substring) or 'fuzzy' (typo/accent tolerant)",
+    ),
+    search_fields: list[ProjectSearchField] = Query(
+        default_factory=lambda: [
+            ProjectSearchField.NAME,
+            ProjectSearchField.DESCRIPTION,
+        ],
+        description=(
+            "Restrict the text search to these project fields (name/description). "
+            "Both are searched by default, the name being the priority field."
+        ),
+    ),
+    min_score: float = Query(
+        70.0, ge=0, le=100, description="Minimum similarity score for fuzzy search"
+    ),
+    projects_ids: list[int] = Query(
+        None, description="Restrict to this set of project ids"
+    ),
+    # Named after the API contract (and consistent with the tasks listing); it
+    # shadows the ``fastapi.status`` module imported for the other routes only.
+    status: Status = Query(  # pylint: disable=redefined-outer-name
+        None, description="Project status"
+    ),
+    created_by: str = Query(None, description="Email of the project's author"),
+    is_published: bool = Query(None, description="Publication flag of the project"),
+    tag_keys: list[str] = Query(
+        None, description="Keep the projects carrying at least one of these tags"
+    ),
+    created_from: datetime = Query(
+        None,
+        description=(
+            "Inclusive lower bound on the creation date. "
+            "ISO 8601 format, e.g. 2026-06-07 or 2026-06-07T14:30:00"
+        ),
+        examples=["2026-06-07T00:00:00"],
+    ),
+    created_to: datetime = Query(
+        None,
+        description=(
+            "Inclusive upper bound on the creation date. "
+            "ISO 8601 format, e.g. 2026-06-07 or 2026-06-07T14:30:00"
+        ),
+        examples=["2026-06-07T23:59:59"],
+    ),
+    updated_from: datetime = Query(
+        None,
+        description=(
+            "Inclusive lower bound on the update date. "
+            "ISO 8601 format, e.g. 2026-06-07 or 2026-06-07T14:30:00"
+        ),
+        examples=["2026-06-07T00:00:00"],
+    ),
+    updated_to: datetime = Query(
+        None,
+        description=(
+            "Inclusive upper bound on the update date. "
+            "ISO 8601 format, e.g. 2026-06-07 or 2026-06-07T14:30:00"
+        ),
+        examples=["2026-06-07T23:59:59"],
+    ),
+    sort_order: ProjectSortOrder = Query(
+        None,
+        description=(
+            "Ordering of the whole listing, applied before the pagination. "
+            "Omitted, the ordering the user selected last is restored (or "
+            "'newest_first' by default); provided, it becomes the user's new "
+            "persisted choice."
+        ),
+    ),
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_db),
 ) -> list[ProjectListDtoSummary]:
-    """Retrieve a list of projects with pagination support (optimized)."""
+    """Retrieve a list of projects with cumulative filters, sorting and pagination.
+
+    Every filter is cumulative (``AND``) and applied by the database, which then
+    sorts the whole result set before the ``skip``/``limit`` pagination is
+    applied, so a page always reflects the global ranking. The total number of
+    matching projects is exposed through the ``X-Total-Count`` response header.
+    """
     start_total = time.perf_counter()
+
+    fields = [field.value for field in search_fields] if search_fields else None
+    filters = ProjectFilters(
+        search=search,
+        search_mode=search_mode,
+        search_fields=fields,
+        min_score=min_score,
+        project_ids=projects_ids,
+        status=status,
+        created_by=created_by,
+        is_published=is_published,
+        tag_keys=tag_keys,
+        created_from=created_from,
+        created_to=created_to,
+        updated_from=updated_from,
+        updated_to=updated_to,
+    )
+    effective_sort_order = _resolve_sort_order(db, request, sort_order)
 
     # Get total count efficiently with a single COUNT query
     start = time.perf_counter()
-    total_count = get_projects_count(db)
+    total_count = get_projects_count(db, filters=filters)
     logger.info("get_projects_count took %.3fs", time.perf_counter() - start)
 
     # Get paginated projects with optimized query
     start = time.perf_counter()
-    summaries = get_projects_summary(db, request, skip=skip, limit=limit)
+    summaries = get_projects_summary(
+        db,
+        request,
+        skip=skip,
+        limit=limit,
+        filters=filters,
+        sort_order=effective_sort_order,
+    )
     logger.info("get_projects_summary took %.3fs", time.perf_counter() - start)
 
     response.headers["X-Total-Count"] = str(total_count)

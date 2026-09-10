@@ -25,13 +25,16 @@ from ina_ground_control.models.user_preference_model import UserPreference
 DEFAULT_PROJECT_SORT_ORDER = ProjectSortOrder.NEWEST_FIRST
 
 
-def get_user_preference(db: Session, user_email: str) -> Optional[UserPreference]:
+def get_user_preference(
+    db: Session, user_email: Optional[str]
+) -> Optional[UserPreference]:
     """
     Retrieve the stored preferences of a user.
 
     Parameters:
     db (Session): The database session used for querying.
-    user_email (str): The email of the user whose preferences are read.
+    user_email (Optional[str]): The email of the user whose preferences are read;
+        ``None`` (unauthenticated call) simply returns ``None``.
 
     Returns:
     Optional[UserPreference]: The row if the user already saved a preference,
@@ -40,19 +43,17 @@ def get_user_preference(db: Session, user_email: str) -> Optional[UserPreference
     if not user_email:
         return None
     return (
-        db.query(UserPreference)
-        .filter(UserPreference.user_email == user_email)
-        .first()
+        db.query(UserPreference).filter(UserPreference.user_email == user_email).first()
     )
 
 
-def get_project_sort_order(db: Session, user_email: str) -> ProjectSortOrder:
+def get_project_sort_order(db: Session, user_email: Optional[str]) -> ProjectSortOrder:
     """
     Return the projects ordering selected by a user.
 
     Parameters:
     db (Session): The database session used for querying.
-    user_email (str): The email of the user whose preference is read.
+    user_email (Optional[str]): The email of the user whose preference is read.
 
     Returns:
     ProjectSortOrder: The persisted choice, or

@@ -39,6 +39,7 @@ from ina_ground_control.models import (  # pylint: disable=unused-import
     task_comment_model,
     task_model,
     user_model,
+    user_preference_model,
     user_role,
 )
 

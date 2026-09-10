@@ -7,8 +7,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from pydantic import ConfigDict
+from pydantic import BaseModel, ConfigDict
 
+from ina_ground_control.constants.enums import ProjectSortOrder
 from ina_ground_control.ina_user_admin.schemas.user import UserInfoResponse
 
 from .annotation_schemas import AnnotationCreate
@@ -34,3 +35,25 @@ class UserWithTasksDto(UserDto):
     """
 
     tasks: list[TaskListDto] = []
+
+
+class UserPreferenceUpdateDto(BaseModel):
+    """
+    DTO used to update the preferences of the authenticated user.
+    """
+
+    project_sort_order: ProjectSortOrder
+
+
+class UserPreferenceDto(BaseModel):
+    """
+    DTO exposing the preferences of the authenticated user.
+
+    A user who never chose anything gets the documented defaults
+    (``project_sort_order`` = ``newest_first``).
+    """
+
+    user_email: str
+    project_sort_order: ProjectSortOrder
+
+    model_config = ConfigDict(from_attributes=True)
