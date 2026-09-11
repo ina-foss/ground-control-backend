@@ -74,6 +74,7 @@ class DisplayZone(str, Enum):
         BLOC (str): Represents a standalone block zone.
         SPAN_MODAL_LEFT (str): Legacy display zone representing a left-side modal.
         SPAN_MODAL_LEFT_SEGMENT (str): Legacy display zone representing a left-side modal for segment annotations.
+        SPAN_MODAL_RIGHT (str): Legacy display zone representing a right-side modal.
         GROUP_MODAL (str): Legacy display zone representing a grouped modal for multiple plugins.
         SEGMENTATION_TOPIC (str): Display zone for segmentation topic annotations.
         SPAN_WORD (str): Display zone for word-level span annotations.
@@ -81,9 +82,12 @@ class DisplayZone(str, Enum):
         SPAN_GROUP (str): Display zone for grouped span annotations.
     """
 
+    # Legacy zones: kept because plugins configured in production still
+    # reference them (dropping a value would break the existing rows).
     BLOC = "bloc"
     SPAN_MODAL_LEFT = "span_modal_left"
     SPAN_MODAL_LEFT_SEGMENT = "span_modal_left_segment"
+    SPAN_MODAL_RIGHT = "span_modal_right"
     GROUP_MODAL = "group_modal"
 
     # should be used in next config!
