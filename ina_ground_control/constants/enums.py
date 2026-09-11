@@ -72,17 +72,25 @@ class DisplayZone(str, Enum):
 
     Attributes:
         BLOC (str): Represents a standalone block zone.
-        SPAN_MODAL_LEFT (str): Represents a modal that spans the left side.
-        SPAN_MODAL_LEFT_SEGMENT (str): Represents a modal that spans the left side.
-        SPAN_MODAL_RIGHT (str): Represents a modal that spans the right side.
-        GROUP_MODAL (str): Represents a grouped modal zone for multiple plugins.
+        SPAN_MODAL_LEFT (str): Legacy display zone representing a left-side modal.
+        SPAN_MODAL_LEFT_SEGMENT (str): Legacy display zone representing a left-side modal for segment annotations.
+        GROUP_MODAL (str): Legacy display zone representing a grouped modal for multiple plugins.
+        SEGMENTATION_TOPIC (str): Display zone for segmentation topic annotations.
+        SPAN_WORD (str): Display zone for word-level span annotations.
+        SEGMENT (str): Display zone for segment-level annotations.
+        SPAN_GROUP (str): Display zone for grouped span annotations.
     """
 
     BLOC = "bloc"
     SPAN_MODAL_LEFT = "span_modal_left"
     SPAN_MODAL_LEFT_SEGMENT = "span_modal_left_segment"
-    SPAN_MODAL_RIGHT = "span_modal_right"
     GROUP_MODAL = "group_modal"
+
+    # should be used in next config!
+    SEGMENTATION_TOPIC = "segmentation_topic"
+    SPAN_WORD = "span_word"
+    SEGMENT = "segment"
+    SPAN_GROUP = "span_group"
 
 
 class DistributionMode(str, Enum):

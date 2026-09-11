@@ -112,7 +112,7 @@ def test_update_plugin_crud(db_session: SQLAlchemySession):
         "name": "name_updated",
         "type": TypePlugin.LABEL,
         "data_categories": "data_categories updated",
-        "display_zone": DisplayZone.SPAN_MODAL_RIGHT,
+        "display_zone": DisplayZone.SPAN_MODAL_LEFT,
         "step_id": 2,
         "config_data": {
             "type": PluginConfigType.PLUGIN_REQUEST_GET,
