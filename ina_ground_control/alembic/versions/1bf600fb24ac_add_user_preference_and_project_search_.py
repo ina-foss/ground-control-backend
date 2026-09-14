@@ -1,37 +1,34 @@
-"""add user_preference table and the projects listing indexes
+"""add_user_preference_and_project_search_indexes
 
-Revision ID: a71c5f0d3e42
-Revises: c318404915cf
-Create Date: 2026-09-10 10:00:00.000000
+Revision ID: 1bf600fb24ac
+Revises: 07fd69eda341
+Create Date: 2026-09-11 15:27:34.149909
 
-Adds the per-user preferences (currently only the ordering selected for the
-projects listing) and the indexes backing the new filtering/sorting of that
-listing.
-
-Existing users are not impacted: no row is created for them, and the services
-fall back to the documented default (``NEWEST_FIRST``, i.e. ``created_at``
-DESC) as long as a user has not chosen an ordering. The column also carries a
-server default so a row inserted without the column stays valid.
 """
-
 from typing import Sequence, Union
 
-import sqlalchemy as sa
 from alembic import op
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = "a71c5f0d3e42"
-down_revision: Union[str, None] = "c318404915cf"
+revision: str = '1bf600fb24ac'
+down_revision: Union[str, None] = '07fd69eda341'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 # The SQLAlchemy ``Enum(ProjectSortOrder)`` column stores the member *names*.
-PROJECT_SORT_ORDER_ENUM = sa.Enum(
+# ``create_type=False`` keeps ``create_table``/``drop_table`` from emitting their
+# own CREATE/DROP TYPE for the column: the type is created once, explicitly and
+# idempotently (``checkfirst=True``), otherwise the second CREATE TYPE fails with
+# "type projectsortorder already exists" inside the same transaction.
+PROJECT_SORT_ORDER_ENUM = postgresql.ENUM(
     "NEWEST_FIRST",
     "OLDEST_FIRST",
     "TITLE_ASC",
     "TITLE_DESC",
     name="projectsortorder",
+    create_type=False,
 )
 
 
