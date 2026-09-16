@@ -105,8 +105,8 @@ def read_projects_summary(
     request: Request,
     search: str = Query(None, description="Text searched in the title or description"),
     search_mode: SearchMode = Query(
-        SearchMode.EXACT,
-        description="'exact' (SQL substring) or 'fuzzy' (typo/accent tolerant)",
+        SearchMode.FUZZY,
+        description="'fuzzy' (typo/accent tolerant, default) or 'exact' (SQL substring)",
     ),
     search_fields: list[ProjectSearchField] = Query(
         default_factory=lambda: [
@@ -130,10 +130,6 @@ def read_projects_summary(
         None, description="Project status"
     ),
     created_by: str = Query(None, description="Email of the project's author"),
-    is_published: bool = Query(None, description="Publication flag of the project"),
-    tag_keys: list[str] = Query(
-        None, description="Keep the projects carrying at least one of these tags"
-    ),
     created_from: datetime = Query(
         None,
         description=(
@@ -197,8 +193,6 @@ def read_projects_summary(
         project_ids=projects_ids,
         status=status,
         created_by=created_by,
-        is_published=is_published,
-        tag_keys=tag_keys,
         created_from=created_from,
         created_to=created_to,
         updated_from=updated_from,

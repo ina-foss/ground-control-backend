@@ -7,8 +7,8 @@ Create Date: 2026-09-11 15:27:34.149909
 """
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
