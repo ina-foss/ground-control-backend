@@ -4,7 +4,7 @@ between annotations and tasks in the database, and includes an enumeration for
 specifying the direction of the relationship.
 """
 
-from sqlalchemy import Column, Enum, ForeignKey
+from sqlalchemy import Column, Enum, ForeignKey, Index
 from sqlmodel import Field, SQLModel
 
 from ina_ground_control.constants.enums import InOutEnum
@@ -37,3 +37,8 @@ class AnnotationTask(SQLModel, table=True):
         )
     )
     direction: InOutEnum = Field(sa_column=Column(Enum(InOutEnum), nullable=False))
+
+    # Created by migration 1dbffb426a9b: joining annotations to tasks relies on
+    # this column. Declared here so autogenerate does not propose to drop the
+    # index it finds in the database.
+    __table_args__ = (Index("idx_annotation_task_id", "task_id"),)

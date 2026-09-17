@@ -6,6 +6,7 @@ import importlib
 import inspect
 import logging
 import pkgutil
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -18,6 +19,8 @@ from fastapi_keycloak_middleware import (
     KeycloakConfiguration,
     setup_keycloak_middleware,
 )
+from fastapi_keycloak_middleware.keycloak_backend import KeycloakBackend
+from jwcrypto import jwk
 from pydantic import BaseModel
 from pydantic.errors import PydanticInvalidForJsonSchema
 
@@ -73,6 +76,17 @@ settings_auth = UserAdminSettings(
 setup_user_admin(app, settings_auth)
 
 # Set up Keycloak
+# `validation_options` est transmis a `jwt.JWT` de jwcrypto. Fournir
+# `check_claims` desactive le controle temporel par defaut de `exp`/`nbf`, il
+# faut donc redeclarer `exp` explicitement (None = verifie contre l'heure
+# courante avec la tolerance par defaut).
+token_validation_options: dict[str, Any] = {"algs": ["RS256", "ES256"]}
+if settings.sso_verify_aud:
+    token_validation_options["check_claims"] = {
+        "aud": settings.sso_audience,
+        "exp": None,
+    }
+
 keycloak_config = KeycloakConfiguration(
     url=settings.sso_url,
     realm=settings.sso_realm,
@@ -91,14 +105,27 @@ keycloak_config = KeycloakConfiguration(
     authorization_method=AuthorizationMethod.NONE,
     use_introspection_endpoint=False,
     swagger_client_id=settings.sso_client_id,
-    # jwcrypto: fournir check_claims desactive le controle par defaut de exp,
-    # il faut donc le redeclarer (None = claim requis, valeur temporelle verifiee)
-    validation_options=(
-        {"check_claims": {"exp": None, "aud": settings.sso_audience}}
-        if settings.sso_verify_aud
-        else {}
-    ),
+    validation_options=token_validation_options,
 )
+
+
+# fastapi-keycloak-middleware (jusqu'a 1.6.0) ne recupere que la cle RSA
+# historique du realm via `public_key()`. Cela casse les realms qui signent
+# leurs tokens avec une autre cle (EC/ES256 par exemple) : jwcrypto tente alors
+# de verifier une signature ES256 avec une cle RSA et leve
+# `InvalidJWSOperation('Algorithm not allowed')`.
+# On surcharge le chargement de cle pour renvoyer le JWKSet complet du realm,
+# afin que jwcrypto selectionne la bonne cle de signature par `kid`
+# (fonctionne pour RS256 comme pour ES256).
+def _get_realm_jwkset(self: KeycloakBackend) -> jwk.JWKSet:
+    keyset = jwk.JWKSet()
+    for cert in self.keycloak_openid.certs()["keys"]:
+        keyset.add(jwk.JWK(**cert))
+    return keyset
+
+
+# pylint: disable-next=protected-access
+KeycloakBackend._get_public_key = _get_realm_jwkset  # type: ignore[method-assign]
 
 setup_keycloak_middleware(
     app,

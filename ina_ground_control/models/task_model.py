@@ -21,6 +21,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     Integer,
     String,
     and_,
@@ -116,4 +117,8 @@ class Task(SQLModel, table=True):
         CheckConstraint(
             "priority BETWEEN 0 AND 100", name="check_priority_range"
         ),  # 0 to 100
+        # Created by migration 1dbffb426a9b: listing a step's tasks joins on
+        # this column. Declared here so autogenerate does not propose to drop
+        # the index it finds in the database.
+        Index("idx_task_step_id", "step_id"),
     )
