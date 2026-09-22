@@ -43,5 +43,6 @@ docs/_build
 .venv
 .evn
 .env.local
+.env.local.old
 .env.prod
 .run
