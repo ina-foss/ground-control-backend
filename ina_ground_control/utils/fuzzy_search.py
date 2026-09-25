@@ -7,8 +7,9 @@ by allowing for typos, partial matches, accent-insensitive matching, and similar
 
 import logging
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 from rapidfuzz import fuzz
 
@@ -37,7 +38,7 @@ class FuzzySearchResult:
     item: Any
     score: float
     matched_field: str
-    weighted_score: Optional[float] = None
+    weighted_score: float | None = None
 
     @property
     def ranking_score(self) -> float:
@@ -60,13 +61,13 @@ class FuzzySearchEngine:
     """
 
     # Task fields that can be fuzzy-searched (and the default when none is given).
-    SEARCHABLE_FIELDS: Tuple[str, ...] = ("name", "instruction", "documentation")
+    LIST_SEARCHABLE_FIELDS: tuple[str, ...] = ("name", "instruction", "documentation")
 
     def __init__(
         self,
         min_score: float = 75.0,
-        searchable_fields: Optional[Iterable[str]] = None,
-        field_weights: Optional[Dict[str, float]] = None,
+        searchable_fields: Iterable[str] | None = None,
+        field_weights: dict[str, float] | None = None,
     ):
         """Configure the engine.
 
@@ -79,16 +80,16 @@ class FuzzySearchEngine:
                 whether an item matches.
         """
         self.min_score = min_score
-        self.searchable_fields: Tuple[str, ...] = (
+        self.searchable_fields: tuple[str, ...] = (
             tuple(searchable_fields)
             if searchable_fields is not None
-            else self.SEARCHABLE_FIELDS
+            else self.LIST_SEARCHABLE_FIELDS
         )
-        self.field_weights: Dict[str, float] = field_weights or {}
+        self.field_weights: dict[str, float] = field_weights or {}
 
     def _resolve_search_fields(
-        self, search_fields: Optional[List[str]]
-    ) -> Tuple[str, ...]:
+        self, search_fields: list[str] | None
+    ) -> tuple[str, ...]:
         """Validate ``search_fields`` and fall back to all searchable fields.
 
         Args:
@@ -114,10 +115,10 @@ class FuzzySearchEngine:
 
     def search_tasks(
         self,
-        tasks: List[Any],
+        tasks: list[Any],
         search_query: str,
-        search_fields: Optional[List[str]] = None,
-    ) -> List[FuzzySearchResult]:
+        search_fields: list[str] | None = None,
+    ) -> list[FuzzySearchResult]:
         """
         Search through the items' textual fields using fuzzy matching.
 
@@ -208,7 +209,7 @@ class TaskSearchService:
 
     @staticmethod
     def apply(
-        tasks: List[Any],
+        tasks: list[Any],
         search: str | None = None,
         search_mode: str = "exact",
         min_score: float = 75.0,
@@ -216,7 +217,7 @@ class TaskSearchService:
         sort_order: str = "desc",
         page: int = 0,
         size: int = 10,
-    ) -> Tuple[List[Any], int]:
+    ) -> tuple[list[Any], int]:
         """
         Filter, sort and paginate tasks.
 

@@ -3,6 +3,15 @@
 from enum import Enum
 
 
+class SpanUI(str, Enum):
+    """Enum for span UI"""
+
+    CLASSIC = "classic"
+    """ Old / classic UI for span """
+    NEW = "new"
+    """ Newer version of the span UI"""
+
+
 class SpanAction(str, Enum):
     """Enum for span actions."""
 

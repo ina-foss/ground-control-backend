@@ -8,6 +8,7 @@ from ina_ground_control.schemas.settings_step_schemas.common_settings import (
 )
 from ina_ground_control.schemas.settings_step_schemas.step_settings_enum import (
     SpanAction,
+    SpanUI,
 )
 
 
@@ -30,7 +31,13 @@ class SpanMetadata(BaseModel):
 
 
 class SpanSettings(DisplayableStepSettings):
+    model_config = ConfigDict(extra="forbid")
+
     mode: SpanMode = SpanMode.MONO
+    ui: SpanUI = Field(
+        default=SpanUI.CLASSIC,
+        description="The UI to use for the span step.",
+    )
     metadata: SpanMetadata = Field(default_factory=SpanMetadata)
     actions: list[SpanAction] = Field(
         default=[
