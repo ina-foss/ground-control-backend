@@ -91,7 +91,7 @@ def read_step_tasks(
         None, description="Text searched in name, instruction or documentation"
     ),
     search_mode: SearchMode = Query(
-        SearchMode.EXACT,
+        SearchMode.FUZZY,
         description="'exact' (SQL substring) or 'fuzzy' (typo/accent tolerant)",
     ),
     search_fields: list[TaskSearchField] = Query(
