@@ -16,3 +16,7 @@ class VideoSegmentationSettings(DisplayableStepSettings):
             segment_number=False,
         )
     )
+    quick_create: bool = Field(
+        default=False,
+        description="Allow to create segment without automatically opening its modal",
+    )
