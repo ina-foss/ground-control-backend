@@ -51,9 +51,10 @@ def test_create_span_without_settings_uses_defaults(db_session: Session):
 
     assert step.settings["mode"] == SpanMode.MONO.value
     assert step.settings["comments"] is True
-    assert step.settings["display"]["span"] is True
+    assert step.settings["display"]["value"]["span"]["value"] is True
     assert (
-        step.settings["synchronization"]["launch_mode"] == LaunchMode.CTRL_CLICK.value
+        step.settings["synchronization"]["value"]["launch_mode"]["value"]
+        == LaunchMode.CTRL_CLICK.value
     )
 
 
@@ -66,8 +67,8 @@ def test_create_span_with_partial_settings_completes_defaults(db_session: Sessio
     # Provided value is kept ...
     assert step.settings["mode"] == "multi"
     # ... and every missing field is filled with the SPAN defaults.
-    assert step.settings["display"]["tc_bloc"] is True
-    assert step.settings["synchronization"]["before_word"] == 2
+    assert step.settings["display"]["value"]["tc_bloc"]["value"] is True
+    assert step.settings["synchronization"]["value"]["before_word"]["value"] == 2
     assert step.settings["comments"] is True
 
 
@@ -76,8 +77,9 @@ def test_create_video_segmentation_defaults(db_session: Session):
         StepCreate(**_step_payload(AnnotationType.VIDEO_SEGMENTATION)), db_session
     )
 
-    assert step.settings["display"]["tc_bloc"] is True
-    assert step.settings["display"]["segment_number"] is False
+    assert step.settings["display"]["value"]["tc_bloc"]["value"] is True
+    assert step.settings["display"]["value"]["segment_number"]["value"] is False
+    assert step.settings["display"]["value"]["is_latest_timecodes"]["value"] is False
     assert "synchronization" in step.settings
 
 
@@ -102,7 +104,7 @@ def test_update_step_settings(db_session: Session):
     assert updated.settings["mode"] == "multi"
     assert updated.settings["comments"] is False
     # Untouched fields are still completed with the defaults.
-    assert updated.settings["display"]["span"] is True
+    assert updated.settings["display"]["value"]["span"]["value"] is True
 
 
 def test_update_step_settings_rejects_invalid_value(db_session: Session):
@@ -147,4 +149,201 @@ def test_read_legacy_step_with_incomplete_settings(db_session: Session):
 
     # And its settings can be repaired/normalized through the update route.
     repaired = update_step_settings_crud(db_session, legacy.id, {})
-    assert repaired.settings["display"]["span"] is True
+    assert repaired.settings["display"]["value"]["span"]["value"] is True
+
+
+def test_every_display_sync_param_is_a_value_visibility_pair(
+    db_session: Session,
+):
+    """Each display / synchronization parameter is persisted as {value, is_visible}."""
+    step = create_step_crud(
+        StepCreate(**_step_payload(AnnotationType.SPAN)), db_session
+    )
+
+    params = [
+        *step.settings["display"]["value"].values(),
+        *step.settings["synchronization"]["value"].values(),
+    ]
+    assert len(params) == 11
+    for param in params:
+        assert set(param) == {"value", "is_visible"}
+        assert param["is_visible"] is True
+
+
+def test_settings_accept_explicit_visibility(db_session: Session):
+    step = create_step_crud(
+        StepCreate(
+            **_step_payload(
+                AnnotationType.SPAN,
+                settings={
+                    "synchronization": {
+                        "before_word": {"value": 5},
+                        "after_word": {"value": 4, "is_visible": True},
+                    },
+                },
+            )
+        ),
+        db_session,
+    )
+
+    assert step.settings["synchronization"]["value"]["before_word"] == {
+        "value": 5,
+        "is_visible": True,
+    }
+    assert step.settings["synchronization"]["value"]["after_word"] == {
+        "value": 4,
+        "is_visible": True,
+    }
+
+
+def test_hidden_param_has_no_value(db_session: Session):
+    """A parameter with is_visible false drops its value, even if one is sent."""
+    step = create_step_crud(
+        StepCreate(
+            **_step_payload(
+                AnnotationType.SPAN,
+                settings={
+                    "display": {
+                        "span": {"is_visible": False},
+                        "tc_bloc": {"value": True, "is_visible": False},
+                    },
+                },
+            )
+        ),
+        db_session,
+    )
+
+    display = step.settings["display"]["value"]
+    assert display["span"] == {"value": None, "is_visible": False}
+    assert display["tc_bloc"] == {"value": None, "is_visible": False}
+    # Siblings keep their defaults.
+    assert display["tc_segment"] == {"value": False, "is_visible": True}
+
+
+def test_visible_param_requires_a_value(db_session: Session):
+    step = create_step_crud(
+        StepCreate(**_step_payload(AnnotationType.SPAN)), db_session
+    )
+
+    with pytest.raises(ValidationError):
+        update_step_settings_crud(
+            db_session, step.id, {"display": {"span": {"is_visible": True}}}
+        )
+
+    with pytest.raises(ValidationError):
+        update_step_settings_crud(
+            db_session, step.id, {"display": {"span": {"value": None}}}
+        )
+
+
+def test_hidden_settings_survive_a_round_trip(db_session: Session):
+    """Persisted {"is_visible": false} settings are re-validated as is."""
+    step = create_step_crud(
+        StepCreate(
+            **_step_payload(
+                AnnotationType.SPAN,
+                settings={
+                    "display": {"is_visible": False},
+                    "synchronization": {
+                        "value": {"loop_segment": {"is_visible": False}}
+                    },
+                },
+            )
+        ),
+        db_session,
+    )
+
+    repaired = update_step_settings_crud(db_session, step.id, step.settings)
+    assert repaired.settings == step.settings
+
+
+def test_legacy_scalar_settings_are_coerced(db_session: Session):
+    """A payload using the former flat shape is upgraded, not rejected."""
+    updated = update_step_settings_crud(
+        db_session,
+        create_step_crud(
+            StepCreate(**_step_payload(AnnotationType.SPAN)), db_session
+        ).id,
+        {"comments": False, "display": {"span": False}},
+    )
+
+    assert updated.settings["comments"] is False
+    assert updated.settings["display"]["value"]["span"] == {
+        "value": False,
+        "is_visible": True,
+    }
+
+
+def test_settings_reject_invalid_value_inside_a_pair(db_session: Session):
+    step = create_step_crud(
+        StepCreate(**_step_payload(AnnotationType.SPAN)), db_session
+    )
+
+    with pytest.raises(ValidationError):
+        update_step_settings_crud(
+            db_session, step.id, {"synchronization": {"launch_mode": {"value": "nope"}}}
+        )
+
+    with pytest.raises(ValidationError):
+        update_step_settings_crud(
+            db_session, step.id, {"display": {"span": {"value": True, "unknown": 1}}}
+        )
+
+
+def test_display_and_sync_groups_are_value_visibility_pairs(db_session: Session):
+    """The display and synchronization groups carry their own visibility."""
+    step = create_step_crud(
+        StepCreate(**_step_payload(AnnotationType.SPAN)), db_session
+    )
+
+    for group in ("display", "synchronization"):
+        assert set(step.settings[group]) == {"value", "is_visible"}
+        assert step.settings[group]["is_visible"] is True
+
+
+def test_hidden_group_has_no_value(db_session: Session):
+    step = create_step_crud(
+        StepCreate(
+            **_step_payload(
+                AnnotationType.SPAN,
+                settings={
+                    "display": {"is_visible": False},
+                    "synchronization": {
+                        "value": {"before_word": {"value": 5}},
+                        "is_visible": False,
+                    },
+                },
+            )
+        ),
+        db_session,
+    )
+
+    assert step.settings["display"] == {"value": None, "is_visible": False}
+    assert step.settings["synchronization"] == {"value": None, "is_visible": False}
+
+
+def test_group_rejects_unknown_param(db_session: Session):
+    step = create_step_crud(
+        StepCreate(**_step_payload(AnnotationType.SPAN)), db_session
+    )
+
+    with pytest.raises(ValidationError):
+        update_step_settings_crud(
+            db_session, step.id, {"display": {"value": {"unknown": True}}}
+        )
+
+    with pytest.raises(ValidationError):
+        update_step_settings_crud(db_session, step.id, {"display": {"unknown": True}})
+
+
+def test_comments_accepts_value_visibility_shape(db_session: Session):
+    """Clients still sending comments as {value, is_visible} get a plain bool."""
+    step = create_step_crud(
+        StepCreate(**_step_payload(AnnotationType.SPAN)), db_session
+    )
+
+    updated = update_step_settings_crud(
+        db_session, step.id, {"comments": {"value": False, "is_visible": True}}
+    )
+
+    assert updated.settings["comments"] is False
