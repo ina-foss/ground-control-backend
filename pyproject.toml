@@ -50,6 +50,8 @@ dependencies = [
     "httpx==0.28.1",
     "cryptography>=45.0.4",
     "sqlmodel>=0.0.39",
+    # SQLAlchemy 2.1 change le driver PostgreSQL par défaut (psycopg v3)
+    "sqlalchemy>=2.0,<2.1",
     "rapidfuzz>=3.14.5",
 ]
 

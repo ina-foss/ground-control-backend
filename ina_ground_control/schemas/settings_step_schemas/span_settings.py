@@ -31,12 +31,18 @@ class SpanMetadata(BaseModel):
 
 
 class SpanSettings(DisplayableStepSettings):
+    """Settings of a SPAN step."""
+
     model_config = ConfigDict(extra="forbid")
 
     mode: SpanMode = SpanMode.MONO
     ui: SpanUI = Field(
         default=SpanUI.CLASSIC,
         description="The UI to use for the span step.",
+    )
+    control_panel: bool = Field(
+        default=True,
+        description="Whether the span control panel is shown in the task view.",
     )
     metadata: SpanMetadata = Field(default_factory=SpanMetadata)
     actions: list[SpanAction] = Field(

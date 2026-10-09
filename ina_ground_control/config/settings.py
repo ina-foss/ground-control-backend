@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     debug: bool = False
 
     # Database settings
-    db_server: str = "postgresql"
+    db_server: str = "postgresql+psycopg2"
     db_hostname: str = "localhost"
     db_database: str = "ground_control_db"
     db_username: str = "postgres"
