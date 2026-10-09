@@ -6,20 +6,28 @@ by allowing for typos, partial matches, accent-insensitive matching, and similar
 """
 
 import logging
+import re
 import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from rapidfuzz import fuzz
+from rapidfuzz import fuzz, process
 
 logger = logging.getLogger(__name__)
+
+_WORD_RE = re.compile(r"\w+")
 
 
 def strip_accents(text: str) -> str:
     """Remove accents/diacritics from a string (é -> e, ç -> c, etc.)."""
     nfkd = unicodedata.normalize("NFKD", text)
     return "".join(c for c in nfkd if not unicodedata.combining(c))
+
+
+def _normalize(text: str) -> str:
+    """Lowercase, strip accents and collapse whitespace."""
+    return " ".join(strip_accents(text).lower().split())
 
 
 @dataclass
@@ -185,19 +193,48 @@ class FuzzySearchEngine:
         return results
 
     def _best_score(self, query: str, target: str) -> float:
-        """Return the best fuzzy score across multiple strategies, with accent normalization.
+        """Return the similarity (0-100) of ``query`` to ``target``, accent-insensitive.
 
-        partial_ratio and token_set_ratio are intentionally excluded: they are too
-        permissive for short queries (e.g. "re" scores ~100 against "résumé" via
-        partial_ratio), producing results that are too loosely related to the query.
+        - A query contained as is in the target scores 100, whatever the target
+          length (same semantics as the exact ``ILIKE`` search).
+        - Otherwise each query word is compared to the closest target word (or
+          word prefix) and the per-word scores are averaged, so a typo'd word
+          still matches while a mere shared prefix does not (``dev`` vs ``demo``).
+        - A single-word query is also compared to the whole target, to match
+          glued words (``corpusradio`` vs ``corpus radio``). A multi-word query
+          relies on its words only: a missing word keeps it under the threshold.
+
+        ``WRatio``, ``partial_ratio`` and ``token_*_ratio`` are intentionally
+        excluded: they are too permissive for short queries (``dev`` scores 72
+        against ``demo app``) and ``WRatio`` caps long targets at 60, hiding the
+        projects whose long title/description does contain the query.
         """
-        query = strip_accents(query)
-        target = strip_accents(target)
-        return max(
-            fuzz.ratio(query, target),
-            fuzz.token_sort_ratio(query, target),
-            fuzz.WRatio(query, target),
-        )
+        query = _normalize(query)
+        target = _normalize(target)
+        if not query or not target:
+            return 0.0
+        if query in target:
+            return 100.0
+
+        target_words = set(_WORD_RE.findall(target))
+        query_words = _WORD_RE.findall(query)
+        word_score = 0.0
+        if target_words and query_words:
+            word_score = sum(
+                self._best_word_score(word, target_words) for word in query_words
+            ) / len(query_words)
+
+        if len(query_words) > 1:
+            return word_score
+        return max(word_score, fuzz.ratio(query, target))
+
+    @staticmethod
+    def _best_word_score(word: str, target_words: set[str]) -> float:
+        """Best ratio of ``word`` against a target word or its same-length prefix."""
+        candidates = set(target_words)
+        candidates.update(t[: len(word)] for t in target_words if len(t) > len(word))
+        match = process.extractOne(word, candidates, scorer=fuzz.ratio)
+        return match[1] if match else 0.0
 
 
 class TaskSearchService:

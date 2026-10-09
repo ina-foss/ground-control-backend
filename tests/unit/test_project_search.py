@@ -234,8 +234,98 @@ def test_invalid_search_field_raises(db_session):
         ).count()
 
 
+LONG_TEXT = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. " * 40
+
+
+def _fuzzy(search: str, **kwargs) -> ProjectFilters:
+    """Fuzzy filters with the API defaults (``min_score`` 70)."""
+    return ProjectFilters(
+        search=search, search_mode=SearchMode.FUZZY, min_score=70, **kwargs
+    )
+
+
+@pytest.mark.parametrize("search_mode", [SearchMode.FUZZY, SearchMode.EXACT])
+def test_dev_search_does_not_return_demo_projects(
+    db_session, request_stub, search_mode
+):
+    db_session.add_all(
+        [
+            _project("Projet dev", "rien", created_at=NOW),
+            _project("Demo Project", "demo app", created_at=NOW),
+            _project("demo", "Une demo", created_at=NOW),
+            _project("Autre", "Environnement de dev", created_at=NOW),
+        ]
+    )
+    db_session.commit()
+
+    filters = ProjectFilters(search="dev", search_mode=search_mode, min_score=70)
+    titles = _titles(db_session, request_stub, filters=filters)
+
+    assert set(titles) == {"Projet dev", "Autre"}
+    assert get_projects_count(db_session, filters=filters) == 2
+
+
+def test_fuzzy_search_finds_a_project_with_a_very_long_title(db_session, request_stub):
+    long_title = f"{LONG_TEXT} projet dev {LONG_TEXT}"
+    db_session.add(_project(long_title, "rien", created_at=NOW))
+    db_session.commit()
+
+    assert _titles(db_session, request_stub, filters=_fuzzy("dev")) == [long_title]
+    assert get_projects_count(db_session, filters=_fuzzy("dev")) == 1
+
+
+def test_fuzzy_search_finds_a_project_with_a_very_long_description(
+    db_session, request_stub
+):
+    db_session.add(
+        _project("Autre", f"{LONG_TEXT} environnement dev {LONG_TEXT}", created_at=NOW)
+    )
+    db_session.commit()
+
+    assert _titles(db_session, request_stub, filters=_fuzzy("dev")) == ["Autre"]
+
+
+def test_fuzzy_search_tolerates_typos_in_a_long_description(db_session, request_stub):
+    db_session.add(
+        _project("Autre", f"{LONG_TEXT} developpement {LONG_TEXT}", created_at=NOW)
+    )
+    db_session.commit()
+
+    assert _titles(db_session, request_stub, filters=_fuzzy("devlopement")) == ["Autre"]
+
+
+@pytest.mark.parametrize(
+    "search_fields, expected",
+    [
+        (None, {"Projet dev", "Autre"}),
+        (["title"], {"Projet dev"}),
+        (["description"], {"Autre"}),
+    ],
+)
+def test_fuzzy_search_matches_title_or_description(
+    db_session, request_stub, search_fields, expected
+):
+    db_session.add_all(
+        [
+            _project("Projet dev", "rien", created_at=NOW),
+            _project("Autre", "Environnement de dev", created_at=NOW),
+        ]
+    )
+    db_session.commit()
+
+    filters = _fuzzy("dev", search_fields=search_fields)
+    assert set(_titles(db_session, request_stub, filters=filters)) == expected
+
+
+def test_fuzzy_search_requires_every_query_word(db_session, request_stub):
+    # "corpus" matches, "xyz" does not: the project is not a relevant result.
+    filters = _fuzzy("corpus xyz")
+
+    assert _titles(db_session, request_stub, filters=filters) == []
+
+
 # --------------------------------------------------------------------------- #
-# B. Status                                                                    #
+# B. Status                                                                 #
 # --------------------------------------------------------------------------- #
 def test_filter_by_status(db_session, request_stub):
     filters = ProjectFilters(status=Status.DRAFT)
