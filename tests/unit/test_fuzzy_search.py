@@ -90,3 +90,18 @@ def test_invalid_field_names_are_rejected(engine, tasks):
 
 def test_empty_search_fields_searches_nothing(engine, tasks):
     assert engine.search_tasks(tasks, "segmentation", search_fields=[]) == []
+
+
+def test_short_target_words_do_not_match_a_longer_query(engine):
+    # "de" is a prefix of "dev", not a typo of it: it must not match.
+    tasks = [
+        _task(name="Dev : CNC"),
+        _task(name="Ticket 865 creation rapide de segment"),
+        _task(instruction="Projet de test avec nouveau Calypso"),
+    ]
+    assert [r.item.name for r in engine.search_tasks(tasks, "dev")] == ["Dev : CNC"]
+
+
+def test_an_extra_letter_typo_still_matches(engine):
+    tasks = [_task(name="corpus radio")]
+    assert len(engine.search_tasks(tasks, "corpuss")) == 1

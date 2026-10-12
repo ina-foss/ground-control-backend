@@ -230,8 +230,16 @@ class FuzzySearchEngine:
 
     @staticmethod
     def _best_word_score(word: str, target_words: set[str]) -> float:
-        """Best ratio of ``word`` against a target word or its same-length prefix."""
-        candidates = set(target_words)
+        """Best ratio of ``word`` against a target word or its same-length prefix.
+
+        Target words noticeably shorter than ``word`` are ignored: a short word
+        is a prefix of the query rather than a typo of it, and would otherwise
+        score high on short queries (``de`` scores 80 against ``dev``). One
+        missing character is tolerated per 4 characters of ``word``, so a typo
+        with an extra letter still matches (``corpuss`` vs ``corpus``).
+        """
+        min_length = len(word) - len(word) // 4
+        candidates = {t for t in target_words if len(t) >= min_length}
         candidates.update(t[: len(word)] for t in target_words if len(t) > len(word))
         match = process.extractOne(word, candidates, scorer=fuzz.ratio)
         return match[1] if match else 0.0
