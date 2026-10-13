@@ -19,3 +19,7 @@ class SegmentationSettings(DisplayableStepSettings):
             )
         )
     )
+    control_panel: bool = Field(
+        default=True,
+        description="Whether the segmentation control panel is shown in the task view.",
+    )
