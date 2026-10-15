@@ -10,6 +10,8 @@ from ina_ground_control.schemas.settings_step_schemas.common_settings import (
 
 
 class VideoSegmentationSettings(DisplayableStepSettings):
+    """Settings of a VIDEO_SEGMENTATION step."""
+
     display: DisplaySettingsGroup = Field(
         default_factory=lambda: DisplaySettingsGroup(
             value=DisplaySettings(
@@ -22,4 +24,8 @@ class VideoSegmentationSettings(DisplayableStepSettings):
     quick_create: bool = Field(
         default=False,
         description="Allow to create segment without automatically opening its modal",
+    )
+    control_panel: bool = Field(
+        default=True,
+        description="Whether the video segmentation control panel is shown in the task view.",
     )
