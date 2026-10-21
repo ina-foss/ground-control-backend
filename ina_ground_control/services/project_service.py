@@ -262,29 +262,30 @@ class ProjectSearchService:
             bool(self.filters.search) and self.filters.search_mode == SearchMode.FUZZY
         )
 
-    def rank(self, rows: List[Any]) -> List[Any]:
+    def match(self, rows: List[Any]) -> List[Any]:
         """
-        Rank ``rows`` by fuzzy relevance, best match first.
+        Keep the ``rows`` matching the fuzzy search, in the order they were given.
 
         ``rows`` must expose the ``title`` and ``description`` attributes (ORM
-        entities or a column query selecting them). The title is weighted above
-        the description, so with an equal similarity a title match is ranked
-        first. The ranking is stable: rows with an equal score keep the order they
-        were given in, i.e. the SQL ``ORDER BY`` of the selected sort order.
+        entities or a column query selecting them). The fuzzy engine only decides
+        which rows match (score above ``min_score``): the relevance is not used
+        for the ordering, so the rows keep the SQL ``ORDER BY`` of the selected
+        sort order (``created_at`` DESC by default).
         """
         engine = FuzzySearchEngine(
             min_score=self.filters.min_score,
             searchable_fields=tuple(PROJECT_SEARCH_COLUMNS),
             field_weights=_PROJECT_FIELD_WEIGHTS,
         )
-        return [
-            result.item
+        matched = {
+            id(result.item)
             for result in engine.search_tasks(
                 rows,
                 self.filters.search or "",
                 search_fields=self._resolve_search_fields(self.filters.search_fields),
             )
-        ]
+        }
+        return [row for row in rows if id(row) in matched]
 
     # ------------------------------------------------------------------ #
     # Query execution                                                     #
@@ -294,7 +295,7 @@ class ProjectSearchService:
         Count the projects matching the filters.
 
         A single ``COUNT`` query is used for the SQL path (no search or ``exact``
-        search). The ``fuzzy`` path ranks the structurally-filtered projects in
+        search). The ``fuzzy`` path matches the structurally-filtered projects in
         memory and returns the number of matches above ``min_score``.
         """
         filters = self.sql_filters()
@@ -302,7 +303,7 @@ class ProjectSearchService:
             rows = self.db.query(Project.id, Project.title, Project.description)
             if filters:
                 rows = rows.filter(and_(*filters))
-            return len(self.rank(rows.all()))
+            return len(self.match(rows.all()))
 
         query = self.db.query(func.count(Project.id))
         if filters:
@@ -318,9 +319,10 @@ class ProjectSearchService:
         around.
 
         The ``fuzzy`` path cannot be expressed in SQL: the structurally-filtered
-        projects are loaded **already ordered by the selected sort order**, ranked
-        by relevance in memory (name first) and only then sliced — so here too the
-        pagination happens last, on the whole matching dataset.
+        projects are loaded **already ordered by the selected sort order**, the
+        non-matching ones are dropped in memory (the order is kept, the relevance
+        never reorders them) and only then sliced — so here too the pagination
+        happens last, on the whole matching dataset.
 
         Args:
             query: The base query (entities or columns). It must select ``title``
@@ -337,7 +339,7 @@ class ProjectSearchService:
         query = query.order_by(*self.order_by_clauses())
 
         if self._is_fuzzy():
-            return self.rank(query.all())[skip : skip + limit]
+            return self.match(query.all())[skip : skip + limit]
 
         return query.offset(skip).limit(limit).all()
 

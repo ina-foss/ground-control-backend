@@ -163,29 +163,31 @@ def test_default_search_covers_title_and_description(db_session, request_stub):
     assert get_projects_count(db_session, filters=filters) == 3
 
 
-def test_title_is_the_priority_field_of_the_ranking(db_session, request_stub):
-    # Same text in one project's title and in another one's description. Even with
-    # an A-Z ordering (which would put "Aaa ..." first), the title match is ranked
-    # first because the title weighs more than the description.
+def test_fuzzy_search_keeps_the_sort_order(db_session, request_stub):
+    # An exact title match created long ago must not jump ahead of more recent,
+    # looser matches: the relevance filters the projects, the sort order ranks them.
     db_session.add_all(
         [
-            _project("Zzz Archive sonore", "rien", created_at=NOW),
-            _project("Aaa autre", "Archive sonore", created_at=NOW),
+            _project("Demo", "", created_at=NOW - timedelta(days=100)),
+            _project("Projet demo radio", "", created_at=NOW - timedelta(days=2)),
+            _project("Autre", "Projet de demo", created_at=NOW - timedelta(days=1)),
         ]
     )
     db_session.commit()
 
-    filters = ProjectFilters(
-        search="Archive sonore", search_mode=SearchMode.FUZZY, min_score=90
-    )
-    titles = _titles(
+    filters = ProjectFilters(search="demo", search_mode=SearchMode.FUZZY, min_score=70)
+
+    assert _titles(db_session, request_stub, filters=filters) == [
+        "Autre",
+        "Projet demo radio",
+        "Demo",
+    ]
+    assert _titles(
         db_session,
         request_stub,
         filters=filters,
         sort_order=ProjectSortOrder.TITLE_ASC,
-    )
-
-    assert titles[:2] == ["Zzz Archive sonore", "Aaa autre"]
+    ) == ["Autre", "Demo", "Projet demo radio"]
 
 
 def test_fuzzy_search_tolerates_typos(db_session, request_stub):
@@ -194,9 +196,9 @@ def test_fuzzy_search_tolerates_typos(db_session, request_stub):
     )
     titles = _titles(db_session, request_stub, filters=filters)
 
-    # The typo'd query still finds (and ranks first) the intended project, while
-    # the unrelated ones stay out.
-    assert titles[0] == "Corpus radio"
+    # The typo'd query still finds the intended project, while the unrelated
+    # ones stay out.
+    assert "Corpus radio" in titles
     assert "Base musique" not in titles
     # The count and the listing always agree on the fuzzy path too.
     assert get_projects_count(db_session, filters=filters) == len(titles)
