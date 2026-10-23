@@ -7,6 +7,7 @@ It includes definitions for the database connection, application metadata,
 and Azure OpenAI deployment details.
 """
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,6 +31,26 @@ class Settings(BaseSettings):
     # Logs
     log_level: str = "info"
     debug: bool = False
+
+    # Deployment environment (local, test, staging, production)
+    environment: str = "unknown"
+
+    # Observability (OpenTelemetry / Prometheus)
+    # The OTLP endpoint comes from the standard OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+    # / OTEL_EXPORTER_OTLP_ENDPOINT variables (fallback http://localhost:4318).
+    otel_traces_enabled: bool = False
+    otel_service_name: str = "ground-control-backend"
+    # `project` label of the fastapi_http_* metrics (Grafana dashboard 25040)
+    otel_project: str = "ground-control"
+    # Ratio of the root traces kept (ParentBased(TraceIdRatioBased)). Each sampled
+    # request also computes the completeness span attributes (extra DB queries):
+    # 10 % by default, 1.0 in .env.local.example for the local stack.
+    otel_traces_sampler_ratio: float = Field(default=0.1, ge=0.0, le=1.0)
+    # Direct Loki push of the events / request logs, for the local stack only
+    # (no log collector there; Fluent Bit reads stdout in deployed environments).
+    # e.g. http://localhost:3100/loki/api/v1/push — left empty in a cluster.
+    loki_url: str = ""
+    loki_disabled: bool = False
 
     # Database settings
     db_server: str = "postgresql+psycopg2"

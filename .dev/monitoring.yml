@@ -1,5 +1,22 @@
 # This configuration is intended for development purpose, it's **your** responsibility to harden it for production
+#
+# Local observability stack (plan IAGC-938), modelled on the Toolbox
+# monitoring.tempo.yml:
+#   - Prometheus  scrapes host.docker.internal:8000/management/metrics and
+#                 receives the Tempo span metrics through remote write;
+#   - Tempo       receives the backend spans (OTLP HTTP :4318) and generates
+#                 span metrics / service graphs;
+#   - Loki        stores the backend JSON logs, pushed by Fluent Bit in deployed
+#                 environments (no log collector is run locally);
+#   - Grafana     provisions the datasources and the GROUND-CONTROL dashboards.
+#
+# Usage: docker compose -f .dev/monitoring.yml up -d
+# Then run the backend with traces enabled (see .dev/app.yml):
+#   GC_OTEL_TRACES_ENABLED=true OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+#
+# All ports are bound to 127.0.0.1: remove the prefix to expose them outside your dev PC.
 name: ground-control-services
+
 services:
   prometheus:
     image: prom/prometheus:v3.3.1
@@ -7,25 +24,60 @@ services:
       - ./prometheus/:/etc/prometheus/
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
-    # If you want to expose these ports outside your dev PC,
-    # remove the "127.0.0.1:" prefix
+      # TraceID exemplars of fastapi_http_request_duration_seconds → Tempo
+      - '--enable-feature=exemplar-storage'
+      # Tempo metrics-generator pushes traces_spanmetrics_* / traces_service_graph_*
+      - '--web.enable-remote-write-receiver'
     ports:
       - 127.0.0.1:9090:9090
-    # On MacOS, remove next line and replace localhost by host.docker.internal in prometheus/prometheus.yml and
-    # grafana/provisioning/datasources/datasource.yml
-    network_mode: 'host' # to test locally running service
+    extra_hosts:
+      - host.docker.internal:host-gateway
+
+  tempo:
+    # Same pinned version as the Toolbox (config verified against it)
+    image: grafana/tempo:2.6.1
+    command: ['-config.file=/etc/tempo/tempo.yaml']
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    ports:
+      - 127.0.0.1:3200:3200 # Tempo query API (Grafana datasource target)
+      - 127.0.0.1:4318:4318 # OTLP HTTP (backend exporter)
+      - 127.0.0.1:4317:4317 # OTLP gRPC
+    depends_on:
+      - prometheus
+
+  loki:
+    image: grafana/loki:3.4.2
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./loki/loki-config.yaml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+    ports:
+      - 127.0.0.1:3100:3100
+
   grafana:
-    image: grafana/grafana:12.0.0
+    # >= 12.4: the ground-control dashboards (from grafana.com 25040) use schemaVersion 42
+    image: grafana/grafana:12.4.0
     volumes:
       - ./grafana/provisioning/:/etc/grafana/provisioning/
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=admin
       - GF_USERS_ALLOW_SIGN_UP=false
-      - GF_INSTALL_PLUGINS=grafana-piechart-panel
-    # If you want to expose these ports outside your dev PC,
-    # remove the "127.0.0.1:" prefix
+    # 3000 is taken by the frontend (Nuxt) dev server: Grafana is published on
+    # 3001 by default, `GRAFANA_PORT=xxxx` to change it.
     ports:
-      - 127.0.0.1:3000:3000
-    # On MacOS, remove next line and replace localhost by host.docker.internal in prometheus/prometheus.yml and
-    # grafana/provisioning/datasources/datasource.yml
-    network_mode: 'host' # to test locally running service
+      - 127.0.0.1:${GRAFANA_PORT:-3001}:3000
+    # Datasources reach Postgres / Prometheus / Tempo / Loki through the ports
+    # published on the host, via host.docker.internal (works with Docker Desktop
+    # on Windows/WSL and macOS; host-gateway makes it resolve on native Linux).
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    depends_on:
+      - prometheus
+      - tempo
+      - loki
+
+volumes:
+  tempo-data:
+  loki-data:

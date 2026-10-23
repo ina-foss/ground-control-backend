@@ -7,8 +7,12 @@ It includes functions to retrieve a task by ID, create a new task, and update an
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+from opentelemetry import trace
+from opentelemetry.trace import Status as SpanStatus
+from opentelemetry.trace import StatusCode
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session, selectinload
+from sqlmodel import col
 
 from ina_ground_control import logger
 from ina_ground_control.constants.enums import (
@@ -22,6 +26,7 @@ from ina_ground_control.models.annotation_model import Annotation
 from ina_ground_control.models.annotation_task_association import AnnotationTask
 from ina_ground_control.models.task_model import Task
 from ina_ground_control.schemas.task_schemas import TaskBaseDto, TaskListPerStep
+from ina_ground_control.services import completeness_service
 from ina_ground_control.services.annotation_service import (
     get_annotations_by_task_id_crud,
 )
@@ -34,6 +39,11 @@ from ina_ground_control.services.step_service import (
     update_step_status_crud,
 )
 from ina_ground_control.utils.fuzzy_search import FuzzySearchEngine
+
+# Active statuses counted in a step's / project's completeness (DRAFT and
+# SKIPPED tasks don't count towards the redundancy target).
+_ACTIVE_TASK_STATUSES = (Status.PENDING, Status.IN_PROGRESS, Status.DONE)
+_completeness_tracer = trace.get_tracer("ina_ground_control.completeness")
 
 # Task textual columns that the ``search`` filter can target. The keys are the
 # public field names accepted by the API / services; the values are the columns.
@@ -430,6 +440,51 @@ def delete_task_crud(db: Session, task: Task):
     return task
 
 
+def _done_annotation_counts(db_session: Session, task_ids: list[int]) -> dict[int, int]:
+    """DONE output annotation count per task, in a single query.
+
+    Tasks without any DONE annotation are absent from the result.
+    """
+    if not task_ids:
+        return {}
+    rows = db_session.execute(
+        select(col(AnnotationTask.task_id), func.count(func.distinct(Annotation.id)))
+        .join(Annotation, col(Annotation.id) == col(AnnotationTask.annotation_id))
+        .where(
+            col(AnnotationTask.task_id).in_(task_ids),
+            col(AnnotationTask.direction) == InOutEnum.OUT,
+            col(Annotation.annotation_status) == Status.DONE,
+        )
+        .group_by(col(AnnotationTask.task_id))
+    )
+    return {task_id: count for task_id, count in rows}
+
+
+def _steps_completeness(db_session: Session, steps: list) -> list[tuple[float, int]]:
+    """``(completeness, active_task_count)`` of each step, with one query overall."""
+    active_tasks_per_step = [
+        [task for task in step.tasks if task.status in _ACTIVE_TASK_STATUSES]
+        for step in steps
+    ]
+    done_counts = _done_annotation_counts(
+        db_session, [task.id for tasks in active_tasks_per_step for task in tasks]
+    )
+    return [
+        (
+            completeness_service.compute_step_completeness(
+                [
+                    completeness_service.compute_task_completeness(
+                        done_counts.get(task.id, 0), task.redundancy
+                    )
+                    for task in tasks
+                ]
+            ),
+            len(tasks),
+        )
+        for tasks in active_tasks_per_step
+    ]
+
+
 def update_task_status_crud(db: Session, task_id: int, status: Status) -> Task:
     """
     Update the status of a task.
@@ -560,97 +615,192 @@ def recalculate_task_status(db: Session, task_id: int):
     task = get_task_by_id(db, task_id)
 
     if task.redundancy == 0:
-        print(f"⚠️ Task {task_id} has redundancy = 0. Skipping status update.")
+        logger.warning("Task %d has redundancy = 0. Skipping status update.", task_id)
         return
 
-    annotations_done = get_annotations_by_task_id_crud(
-        db, task_id, None, InOutEnum.OUT, Status.DONE
-    )
-    annotations_in_progress = get_annotations_by_task_id_crud(
-        db, task_id, None, InOutEnum.OUT, Status.IN_PROGRESS
-    )
-    annotations_skipped = get_annotations_by_task_id_crud(
-        db, task_id, None, InOutEnum.OUT, Status.SKIPPED
-    )
+    with _completeness_tracer.start_as_current_span("gc.completeness.task") as span:
+        try:
+            status_before = task.status
+            annotations_done = get_annotations_by_task_id_crud(
+                db, task_id, None, InOutEnum.OUT, Status.DONE
+            )
+            annotations_in_progress = get_annotations_by_task_id_crud(
+                db, task_id, None, InOutEnum.OUT, Status.IN_PROGRESS
+            )
+            annotations_skipped = get_annotations_by_task_id_crud(
+                db, task_id, None, InOutEnum.OUT, Status.SKIPPED
+            )
 
-    done_count = len(annotations_done)
-    in_progress_count = len(annotations_in_progress)
-    skipped_count = len(annotations_skipped)
-    total_annotations = done_count + in_progress_count + skipped_count
+            done_count = len(annotations_done)
+            in_progress_count = len(annotations_in_progress)
+            skipped_count = len(annotations_skipped)
+            total_annotations = done_count + in_progress_count + skipped_count
 
-    new_status = task.status
+            new_status = task.status
 
-    if total_annotations == 0:
-        new_status = Status.PENDING
-    elif skipped_count == total_annotations:
-        # all skipped
-        new_status = Status.SKIPPED
-    elif done_count >= task.redundancy:
-        new_status = Status.DONE
-    elif in_progress_count > 0 or done_count > 0:
-        new_status = Status.IN_PROGRESS
-    else:
-        new_status = Status.PENDING
+            if total_annotations == 0:
+                new_status = Status.PENDING
+            elif skipped_count == total_annotations:
+                # all skipped
+                new_status = Status.SKIPPED
+            elif done_count >= task.redundancy:
+                new_status = Status.DONE
+            elif in_progress_count > 0 or done_count > 0:
+                new_status = Status.IN_PROGRESS
+            else:
+                new_status = Status.PENDING
 
-    if task.status != new_status:
-        print(f"🔄 Updating Task {task.id} status: {task.status} → {new_status}")
-        update_task_status_crud(db, task.id, new_status)
-        assert task.step_id is not None
-        recalculate_step_status(db, task.step_id)
+            task_completeness = completeness_service.compute_task_completeness(
+                done_count, task.redundancy
+            )
+            span.set_attributes(
+                {
+                    "gc.task.id": task_id,
+                    "gc.step.id": task.step_id or 0,
+                    "gc.task.redundancy": task.redundancy,
+                    "gc.annotations.done": done_count,
+                    "gc.annotations.in_progress": in_progress_count,
+                    "gc.annotations.skipped": skipped_count,
+                    "gc.task.completeness": task_completeness,
+                    # Task.status is nullable (legacy rows, direct inserts)
+                    "gc.task.status.before": (
+                        status_before.name if status_before is not None else "NONE"
+                    ),
+                    "gc.task.status.after": new_status.name,
+                    "gc.status.changed": status_before != new_status,
+                }
+            )
+
+            if status_before != new_status:
+                logger.info(
+                    "Updating Task %d status: %s -> %s",
+                    task.id,
+                    status_before,
+                    new_status,
+                )
+                update_task_status_crud(db, task.id, new_status)
+                assert task.step_id is not None
+                recalculate_step_status(db, task.step_id)
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            span.record_exception(exc)
+            span.set_status(SpanStatus(StatusCode.ERROR))
+            raise
 
 
 def recalculate_step_status(db_session, step_id: int):
     step = get_step_by_id(db_session, step_id)
     tasks = step.tasks
 
-    if not tasks:
-        new_status = Status.PENDING
-    elif all(task.status == Status.DRAFT for task in tasks):
-        new_status = Status.DRAFT
-    elif all(task.status == Status.SKIPPED for task in tasks):
-        new_status = Status.SKIPPED
-    else:
-        done_tasks = sum(task.status == Status.DONE for task in tasks)
-        pending_tasks = sum(task.status == Status.PENDING for task in tasks)
-        in_progress_tasks = sum(task.status == Status.IN_PROGRESS for task in tasks)
-        total_active_tasks = done_tasks + pending_tasks + in_progress_tasks
+    with _completeness_tracer.start_as_current_span("gc.completeness.step") as span:
+        try:
+            status_before = step.status
 
-        if total_active_tasks == 0:
-            new_status = Status.PENDING
-        elif done_tasks == total_active_tasks:
-            new_status = Status.DONE
-        elif pending_tasks == total_active_tasks:
-            new_status = Status.PENDING
-        else:
-            new_status = Status.IN_PROGRESS
+            if not tasks:
+                new_status = Status.PENDING
+            elif all(task.status == Status.DRAFT for task in tasks):
+                new_status = Status.DRAFT
+            elif all(task.status == Status.SKIPPED for task in tasks):
+                new_status = Status.SKIPPED
+            else:
+                done_tasks = sum(task.status == Status.DONE for task in tasks)
+                pending_tasks = sum(task.status == Status.PENDING for task in tasks)
+                in_progress_tasks = sum(
+                    task.status == Status.IN_PROGRESS for task in tasks
+                )
+                total_active_tasks = done_tasks + pending_tasks + in_progress_tasks
 
-    if step.status != new_status:
-        update_step_status_crud(db_session, step, new_status)
-        recalculate_project_status(db_session, step.project_id)
+                if total_active_tasks == 0:
+                    new_status = Status.PENDING
+                elif done_tasks == total_active_tasks:
+                    new_status = Status.DONE
+                elif pending_tasks == total_active_tasks:
+                    new_status = Status.PENDING
+                else:
+                    new_status = Status.IN_PROGRESS
 
-    db_session.commit()
-    return step
+            span.set_attributes(
+                {
+                    "gc.step.id": step_id,
+                    "gc.project.id": step.project_id,
+                    "gc.step.tasks.total": len(tasks),
+                    "gc.step.status.before": status_before.name,
+                    "gc.step.status.after": new_status.name,
+                }
+            )
+            # The completeness costs a query: only computed for a sampled span
+            if span.is_recording():
+                ((step_completeness, active_count),) = _steps_completeness(
+                    db_session, [step]
+                )
+                span.set_attributes(
+                    {
+                        "gc.step.tasks.active": active_count,
+                        "gc.step.completeness": step_completeness,
+                        "gc.step.completeness_target": step.completeness_rate,
+                        "gc.step.target_reached": step.completeness_rate > 0
+                        and step_completeness * 100 >= step.completeness_rate,
+                    }
+                )
+
+            if status_before != new_status:
+                update_step_status_crud(db_session, step, new_status)
+                recalculate_project_status(db_session, step.project_id)
+
+            db_session.commit()
+            return step
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            span.record_exception(exc)
+            span.set_status(SpanStatus(StatusCode.ERROR))
+            raise
 
 
 def recalculate_project_status(db_session, project_id: int):
     project = get_project_by_id(db_session, project_id)
     steps = project.steps
 
-    if not steps:
-        new_status = Status.PENDING
-    elif all(step.status == Status.DRAFT for step in steps):
-        new_status = Status.DRAFT
-    elif all(step.status == Status.SKIPPED for step in steps):
-        new_status = Status.PENDING
-    elif all(step.status == Status.DONE for step in steps):
-        new_status = Status.DONE
-    elif all(step.status == Status.PENDING for step in steps):
-        new_status = Status.PENDING
-    else:
-        new_status = Status.IN_PROGRESS
+    with _completeness_tracer.start_as_current_span("gc.completeness.project") as span:
+        try:
+            status_before = project.status
 
-    if project.status != new_status:
-        update_project_status_crud(db_session, project.id, new_status)
+            if not steps:
+                new_status = Status.PENDING
+            elif all(step.status == Status.DRAFT for step in steps):
+                new_status = Status.DRAFT
+            elif all(step.status == Status.SKIPPED for step in steps):
+                new_status = Status.PENDING
+            elif all(step.status == Status.DONE for step in steps):
+                new_status = Status.DONE
+            elif all(step.status == Status.PENDING for step in steps):
+                new_status = Status.PENDING
+            else:
+                new_status = Status.IN_PROGRESS
 
-    db_session.commit()
-    return project
+            span.set_attributes(
+                {
+                    "gc.project.id": project.id,
+                    "gc.project.steps.total": len(steps),
+                    "gc.project.steps.done": sum(
+                        s.status == Status.DONE for s in steps
+                    ),
+                    "gc.project.status.before": status_before.name,
+                    "gc.project.status.after": new_status.name,
+                }
+            )
+            # The completeness loads every step's tasks: only for a sampled span
+            if span.is_recording():
+                span.set_attribute(
+                    "gc.project.completeness",
+                    completeness_service.compute_project_completeness(
+                        _steps_completeness(db_session, steps)
+                    ),
+                )
+
+            if status_before != new_status:
+                update_project_status_crud(db_session, project.id, new_status)
+
+            db_session.commit()
+            return project
+        except Exception as exc:  # pylint: disable=broad-exception-caught
+            span.record_exception(exc)
+            span.set_status(SpanStatus(StatusCode.ERROR))
+            raise

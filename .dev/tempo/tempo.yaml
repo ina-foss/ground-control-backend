@@ -1,0 +1,56 @@
+# Local Tempo config (same as the Toolbox one, plus the metrics-generator).
+# Monolithic mode, filesystem storage — no MinIO / S3 needed for local runs.
+
+stream_over_http_enabled: true
+
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        # Target of the backend OTLP exporter (OTEL_EXPORTER_OTLP_ENDPOINT)
+        http:
+          endpoint: 0.0.0.0:4318
+        grpc:
+          endpoint: 0.0.0.0:4317
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+
+# Span metrics (traces_spanmetrics_*) and service graphs
+# (traces_service_graph_*) for the "Traces & Span Metrics" row of 01-tech.json
+# and the "Calcul de complétude" row of 02-functional.json, written into
+# Prometheus through remote write (with exemplars).
+metrics_generator:
+  registry:
+    external_labels:
+      source: tempo
+  processor:
+    service_graphs:
+      # SQLModel DB client spans have no server span: db.name / db.system make a
+      # "database" virtual node (connection_type="database", server=<db name>).
+      enable_virtual_node_label: true
+      peer_attributes:
+        - peer.service
+        - db.name
+        - db.system
+    span_metrics:
+      # Seconds; covers fast SQL calls as well as the slow endpoints
+      histogram_buckets: [0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]
+  storage:
+    path: /var/tempo/generator/wal
+    remote_write:
+      - url: http://prometheus:9090/api/v1/write
+        send_exemplars: true
+
+overrides:
+  defaults:
+    metrics_generator:
+      processors: [service-graphs, span-metrics]

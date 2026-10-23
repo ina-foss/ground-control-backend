@@ -10,6 +10,7 @@ deleteDatasources:
 datasources:
   # <string, required> name of the datasource. Required
   - name: Prometheus
+    uid: prometheus
     # <string, required> datasource type. Required
     type: prometheus
     # <string, required> access mode. direct or proxy. Required
@@ -17,34 +18,23 @@ datasources:
     # <int> org id. will default to orgId 1 if not specified
     orgId: 1
     # <string> url
-    # On MacOS, replace localhost by host.docker.internal
-    url: http://localhost:9090
-    # <string> database password, if used
-    password:
-    # <string> database user, if used
-    user:
-    # <string> database name, if used
-    database:
+    url: http://host.docker.internal:9090
     # <bool> enable/disable basic auth
     basicAuth: false
-    # <string> basic auth username
-    basicAuthUser: admin
-    # <string> basic auth password
-    basicAuthPassword: admin
-    # <bool> enable/disable with credentials headers
-    withCredentials:
     # <bool> mark as default datasource. Max one per org
     isDefault: true
     # <map> fields that will be converted to json and stored in json_data
     jsonData:
-      graphiteVersion: '1.1'
       tlsAuth: false
       tlsAuthWithCACert: false
-    # <string> json object of data that will be encrypted.
-    secureJsonData:
-      tlsCACert: '...'
-      tlsClientCert: '...'
-      tlsClientKey: '...'
+      # Any exemplar carrying a "TraceID" label (set by PrometheusMiddleware on
+      # fastapi_http_request_duration_seconds) becomes a one-click link to Tempo.
+      # Exemplars are only scraped in OpenMetrics format, with Prometheus
+      # started with --enable-feature=exemplar-storage.
+      exemplarTraceIdDestinations:
+        - name: TraceID
+          datasourceUid: tempo
+          urlDisplayLabel: View in Tempo
     version: 1
     # <bool> allow users to edit datasources from the UI.
     editable: true

@@ -50,6 +50,8 @@ from ina_ground_control.services.telemetry_service import TelemetryService
 from ina_ground_control.utils.application_helpers import mount_static_directory
 from ina_ground_control.utils.prometheus import PrometheusMiddleware
 
+request_logger = logging.getLogger("ina_ground_control.requests")
+
 app = FastAPI(
     title=settings.application,
     version=settings.version,
@@ -154,7 +156,7 @@ app.include_router(tags.router)
 app.include_router(task_comments.router)
 app.include_router(management.router)
 # Setting metrics middleware
-app.add_middleware(PrometheusMiddleware, app_name=settings.application)
+app.add_middleware(PrometheusMiddleware, project=settings.otel_project)
 
 # Mount the static directories
 mount_static_directory(app, "/static", "static", "static")
@@ -175,15 +177,31 @@ app.add_middleware(
 
 @app.middleware("http")
 async def log_user(request: Request, call_next):
-    # Add user email to the log record
+    """
+    Log each API request as a structured line, with the user's full `user_email`.
+    Feeds the "active users" panel of the functional dashboard. Probes and
+    scrapes are skipped.
+    """
     response = await call_next(request)
+    if request.url.path.startswith("/management/"):
+        return response
     user = request.scope.get("user", {})
     if isinstance(user, dict):
-        user_email = user.get("email", "Unknown")
+        user_email = user.get("email")
     else:
-        user_email = user.email
-    user_logger = logging.getLogger("uvicorn.debug")
-    user_logger.info("User: %s", user_email)
+        user_email = getattr(user, "email", None)
+    request_logger.info(
+        "%s %s %s",
+        request.method,
+        request.url.path,
+        response.status_code,
+        extra={
+            "user_email": user_email or "unknown",
+            "http_method": request.method,
+            "http_path": request.url.path,
+            "http_status": response.status_code,
+        },
+    )
     return response
 
 

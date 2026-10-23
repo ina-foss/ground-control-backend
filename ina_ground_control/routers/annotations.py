@@ -149,12 +149,12 @@ def finish_annotation(
     finish an annotation
     """
     annotation = finish_annotation_crud(db, result, annotation_id)
-    recalculate_task_status(db, annotation.task[0].id)
     if annotation is None:
         logger.error(ERROR_MESSAGE_FAILED_ANNOTATION, annotation_id)
         raise GroundControlException(
             ErrorCode.RESOURCE_NOT_FOUND, resource="Annotation", id=annotation_id
         )
+    recalculate_task_status(db, annotation.task[0].id)
     return annotation
 
 

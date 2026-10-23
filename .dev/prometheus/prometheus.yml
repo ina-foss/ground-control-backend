@@ -1,4 +1,3 @@
-# Sample global config for monitoring JHipster applications
 global:
   scrape_interval: 15s # By default, scrape targets every 15 seconds.
   evaluation_interval: 15s # By default, scrape targets every 15 seconds.
@@ -7,25 +6,23 @@ global:
   # Attach these labels to any time series or alerts when communicating with
   # external systems (federation, remote storage, Alertmanager).
   external_labels:
-    monitor: 'jhipster'
+    monitor: 'ground-control'
 
-# A scrape configuration containing exactly one endpoint to scrape:
-# Here it's Prometheus itself.
 scrape_configs:
   # The job name is added as a label `job=<job_name>` to any timeseries scraped from this config.
-  - job_name: 'prometheus'
+  # Ground Control backend, running either in the `app` container (.dev/app.yml)
+  # or locally with uvicorn: both are reachable on the host port 8000.
+  - job_name: 'ground-control-backend'
 
     # Override the global default and scrape targets from this job every 5 seconds.
     scrape_interval: 5s
 
-    # scheme defaults to 'http' enable https in case your application is server via https
-    #scheme: https
-    # basic auth is not needed by default. See https://www.jhipster.tech/monitoring/#configuring-metrics-forwarding for details
-    #basic_auth:
-    # username: admin
-    # password: admin
-    metrics_path: /services/backend/management/prometheus
+    # Prometheus asks for OpenMetrics first: /management/metrics then serves the
+    # exemplars (TraceID) that link the latency histogram to Tempo.
+    metrics_path: /management/metrics
     static_configs:
       - targets:
-          # On MacOS, replace localhost by host.docker.internal
-          - localhost:8081
+          - host.docker.internal:8000
+
+  # traces_spanmetrics_* and traces_service_graph_* are not scraped: Tempo's
+  # metrics-generator pushes them through remote write (see tempo/tempo.yaml).

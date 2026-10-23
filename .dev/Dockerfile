@@ -2,7 +2,7 @@
 # See `Dockerfile` for details.
 FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS builder
 
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_NATIVE_TLS=true
 
 # Disable Python downloads, because we want to use the system interpreter
 # across both images. If using a managed Python version, it needs to be
@@ -13,21 +13,24 @@ ENV UV_PYTHON_DOWNLOADS=0
 WORKDIR /app
 
 RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=secret,id=ca-cert-bundle,target=/etc/ssl/certs/ca-certificates.crt \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --frozen --no-install-project --no-dev
 
 COPY pyproject.toml uv.lock ./
+COPY _version_scheme.py ./
 COPY README.md ./
 COPY alembic.ini ./
 COPY logging.conf ./
 COPY ina_ground_control ./ina_ground_control/
 
-# Set version for setuptools-scm
+# Set the version hook's fallback for builds without Git metadata.
 ARG APP_VERSION=0.0.1
-ENV SETUPTOOLS_SCM_PRETEND_VERSION=${APP_VERSION}
+ENV version=${APP_VERSION}
 
 RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=secret,id=ca-cert-bundle,target=/etc/ssl/certs/ca-certificates.crt \
     uv sync --frozen --no-dev
 
 
@@ -48,4 +51,4 @@ ENV PATH="/app/.venv/bin:$PATH"
 
 
 # Run database migrations and start the application
-CMD ["sh", "-c", "alembic upgrade head && uvicorn ina_ground_control.main:app --reload --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && uvicorn ina_ground_control.main:app --host 0.0.0.0 --port 8000"]

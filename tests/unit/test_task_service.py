@@ -2,8 +2,10 @@
 
 # pylint: disable=redefined-outer-name
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
+from opentelemetry import trace
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session as SQLAlchemySession
 from sqlalchemy.orm import sessionmaker
@@ -21,6 +23,7 @@ from ina_ground_control.schemas.annotation_schemas import AnnotationFullCreate
 from ina_ground_control.schemas.project_schemas import ProjectBaseDto
 from ina_ground_control.schemas.step_schemas import StepCreate
 from ina_ground_control.schemas.task_schemas import TaskCreateDto
+from ina_ground_control.services import task_service
 from ina_ground_control.services.annotation_service import create_annotation_crud
 from ina_ground_control.services.project_service import (
     create_project_crud,
@@ -32,6 +35,8 @@ from ina_ground_control.services.step_service import (
     update_step_status_crud,
 )
 from ina_ground_control.services.task_service import (
+    _done_annotation_counts,
+    _steps_completeness,
     create_task_crud,
     delete_task_crud,
     get_task_by_id,
@@ -331,3 +336,118 @@ def test_recalculate_project_status(db_session):
     update_step_status_crud(db_session, step2, Status.DRAFT)
     recalculate_project_status(db_session, project.id)
     assert get_project_by_id(db_session, project.id).status == Status.IN_PROGRESS
+
+
+def _create_task_with_done_annotations(
+    db: SQLAlchemySession, status: Status, redundancy: int, done_count: int
+) -> Task:
+    """Task with ``done_count`` DONE output annotations and one PENDING one."""
+    task = Task(name="completeness", status=status, redundancy=redundancy)
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    statuses = [Status.DONE] * done_count + [Status.PENDING]
+    for annotation_status in statuses:
+        annotation = Annotation(
+            annotation_status=annotation_status, user_email="test@test.fr", version=1
+        )
+        db.add(annotation)
+        db.commit()
+        db.refresh(annotation)
+        db.add(
+            AnnotationTask(
+                annotation_id=annotation.id, task_id=task.id, direction=InOutEnum.OUT
+            )
+        )
+    db.commit()
+    return task
+
+
+def test_steps_completeness_counts_done_annotations(db_session: SQLAlchemySession):
+    half_done = _create_task_with_done_annotations(db_session, Status.IN_PROGRESS, 2, 1)
+    done = _create_task_with_done_annotations(db_session, Status.DONE, 1, 3)
+    not_started = _create_task_with_done_annotations(db_session, Status.PENDING, 1, 0)
+    draft = _create_task_with_done_annotations(db_session, Status.DRAFT, 1, 1)
+
+    assert _done_annotation_counts(
+        db_session, [half_done.id, done.id, not_started.id]
+    ) == {half_done.id: 1, done.id: 3}
+    assert not _done_annotation_counts(db_session, [])
+
+    steps = [
+        SimpleNamespace(tasks=[half_done, done, not_started, draft]),
+        SimpleNamespace(tasks=[draft]),
+    ]
+    # DRAFT tasks are not active; completeness capped at 1 per task
+    assert _steps_completeness(db_session, steps) == [
+        (pytest.approx((0.5 + 1.0 + 0.0) / 3), 3),
+        (0.0, 0),
+    ]
+
+
+def _fake_step(db_session: SQLAlchemySession) -> SimpleNamespace:
+    """Step whose recalculated status is unchanged (IN_PROGRESS): no update."""
+    return SimpleNamespace(
+        id=1,
+        project_id=1,
+        status=Status.IN_PROGRESS,
+        completeness_rate=50.0,
+        tasks=[
+            _create_task_with_done_annotations(db_session, Status.DONE, 1, 1),
+            _create_task_with_done_annotations(db_session, Status.PENDING, 1, 0),
+        ],
+    )
+
+
+def test_recalculate_step_status_sets_completeness_on_sampled_span(
+    db_session: SQLAlchemySession, span_exporter, monkeypatch
+):
+    step = _fake_step(db_session)
+    monkeypatch.setattr(task_service, "get_step_by_id", lambda *_: step)
+
+    recalculate_step_status(db_session, step.id)
+
+    (span,) = [
+        s
+        for s in span_exporter.get_finished_spans()
+        if s.name == "gc.completeness.step"
+    ]
+    assert span.attributes["gc.step.tasks.active"] == 2
+    assert span.attributes["gc.step.completeness"] == pytest.approx(0.5)
+    assert span.attributes["gc.step.target_reached"] is True
+
+
+def test_recalculate_step_status_skips_completeness_without_tracing(
+    db_session: SQLAlchemySession, monkeypatch
+):
+    step = _fake_step(db_session)
+    monkeypatch.setattr(task_service, "get_step_by_id", lambda *_: step)
+    monkeypatch.setattr(task_service, "_completeness_tracer", trace.NoOpTracer())
+
+    def _fail(*_):
+        raise AssertionError("completeness computed for a non-recording span")
+
+    monkeypatch.setattr(task_service, "_steps_completeness", _fail)
+
+    assert recalculate_step_status(db_session, step.id) is step
+
+
+def test_recalculate_task_status_with_null_status(
+    db_session: SQLAlchemySession, span_exporter, monkeypatch
+):
+    task = Task(name="null status", status=None, redundancy=1, step_id=1)
+    db_session.add(task)
+    db_session.commit()
+    db_session.refresh(task)
+    monkeypatch.setattr(task_service, "recalculate_step_status", lambda *_: None)
+
+    recalculate_task_status(db_session, task.id)
+
+    assert get_task_by_id(db_session, task.id).status == Status.PENDING
+    (span,) = [
+        s
+        for s in span_exporter.get_finished_spans()
+        if s.name == "gc.completeness.task"
+    ]
+    assert span.attributes["gc.task.status.before"] == "NONE"
+    assert span.attributes["gc.task.status.after"] == "PENDING"
