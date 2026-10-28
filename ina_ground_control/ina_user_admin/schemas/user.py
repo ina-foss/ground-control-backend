@@ -124,7 +124,9 @@ class CreateRoleRequest(BaseModel):
 
     Attributes:
         name: The unique role name (e.g. ``app:resource:action``).
-        description: Optional human-readable description of the role.
+        description: Optional i18n translation key resolved by the front-end
+            (e.g. ``roles.project.admin.description``). Defaults to the key
+            derived from ``name`` when omitted.
     """
 
     name: str
@@ -138,7 +140,8 @@ class UpdateRoleRequest(BaseModel):
 
     Attributes:
         name: New role name (optional).
-        description: New description (optional).
+        description: New i18n translation key for the role's description
+            (optional).
     """
 
     name: str | None = None

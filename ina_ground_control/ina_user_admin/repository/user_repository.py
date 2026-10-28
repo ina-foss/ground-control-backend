@@ -8,6 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, select
 
+from ina_ground_control.constants.roles import role_description_key
 from ina_ground_control.ina_user_admin.repository.base_repository import BaseRepository
 from ina_ground_control.models.role import Role
 from ina_ground_control.models.user_model import User
@@ -467,9 +468,13 @@ class UserRepository(BaseRepository):
     def create_role(self, name: str, description: str | None) -> Role:
         """Create a new role with the given name and optional description.
 
+        ``description`` is an i18n translation key resolved by the front-end,
+        never display text. When omitted, it defaults to the key derived from
+        ``name`` via :func:`role_description_key`.
+
         Args:
             name: Unique role name.
-            description: Optional human-readable description.
+            description: Optional translation key for the role's description.
 
         Returns:
             The newly created and refreshed ``Role`` instance.
@@ -477,7 +482,7 @@ class UserRepository(BaseRepository):
         Raises:
             HTTPException: 409 if a role with the given name already exists.
         """
-        role = Role(name=name, description=description)
+        role = Role(name=name, description=description or role_description_key(name))
         self._db_session.add(role)
         try:
             self._db_session.flush()
@@ -595,7 +600,7 @@ class UserRepository(BaseRepository):
                 select(Role).where(Role.name == role_name)
             ).first()
             if role is None:
-                role = Role(name=role_name)
+                role = Role(name=role_name, description=role_description_key(role_name))
                 self._db_session.add(role)
                 self._db_session.flush()
             if role.id not in existing_role_ids:

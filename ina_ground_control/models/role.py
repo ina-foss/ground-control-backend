@@ -24,7 +24,10 @@ class Role(SQLModel, table=True):
     Attributes:
         id (int): The unique identifier of the role (Primary Key).
         name (str): The unique name of the role.
-        description (Optional[str]): An optional description of the role.
+        description (Optional[str]): An i18n translation key resolved by the
+            front-end (e.g. ``roles.project.admin.description``), never
+            display text. See
+            :func:`ina_ground_control.constants.roles.role_description_key`.
         created_at (datetime): The timestamp when the role was created.
         updated_at (datetime): The timestamp when the role was last updated.
         user_roles (Relationship): Relationship to the UserRole association model.

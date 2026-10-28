@@ -290,3 +290,25 @@ class Permission(str, Enum):
             bool: True if the value exists in the Permission enum; False otherwise.
         """
         return value in (e.value for e in Permission)
+
+
+ROLE_DESCRIPTION_NAMESPACE = "roles"
+
+
+def role_description_key(role_name: str) -> str:
+    """
+    Build the i18n translation key used as a role's ``description``.
+
+    The back-end never stores or serves translated text: ``role.description``
+    holds a key that the front-end resolves through its own i18n catalog, so
+    the key is derived deterministically from the role/permission name
+    (``ground-control:project:admin`` -> ``roles.project.admin.description``).
+
+    Args:
+        role_name (str): The role name (typically a ``Permission`` value).
+
+    Returns:
+        str: The translation key to store as the role's description.
+    """
+    suffix = role_name.removeprefix(f"{GROUND_CONTROL}:").replace(":", ".")
+    return f"{ROLE_DESCRIPTION_NAMESPACE}.{suffix}.description"

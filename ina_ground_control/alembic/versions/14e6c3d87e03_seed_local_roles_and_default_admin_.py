@@ -27,7 +27,7 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
-from ina_ground_control.constants.roles import Permission
+from ina_ground_control.constants.roles import Permission, role_description_key
 
 # revision identifiers, used by Alembic.
 revision: str = "14e6c3d87e03"
@@ -55,6 +55,9 @@ ADMIN_ROLES: tuple[Permission, ...] = (
 # migration added, and never a grant made by a human or by the JWT role sync.
 SEED_MARKER = "alembic:local-bootstrap"
 
+# Historical description written by this migration before per-role i18n keys
+# existed. Kept so a later migration can identify and backfill the rows it
+# seeded, without touching a description a human has since customized.
 SEED_DESCRIPTION = "Application permission seeded for local development"
 
 
@@ -146,7 +149,10 @@ def _seed_roles(bind: sa.engine.Connection) -> None:
             """
         ),
         [
-            {"name": permission.value, "description": SEED_DESCRIPTION}
+            {
+                "name": permission.value,
+                "description": role_description_key(permission.value),
+            }
             for permission in Permission
         ],
     )
