@@ -413,7 +413,7 @@ class UserRepository(BaseRepository):
                     raise HTTPException(
                         status_code=404, detail=f"Role '{role_name}' not found."
                     )
-                role = Role(name=role_name)
+                role = Role(name=role_name, description=role_description_key(role_name))
                 self._db_session.add(role)
                 self._db_session.flush()
             role_ids.append(role.id)  # type: ignore[arg-type]
