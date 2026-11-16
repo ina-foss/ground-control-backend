@@ -785,7 +785,7 @@
         "type": "grafana-postgresql-datasource",
         "uid": "gc-postgres"
       },
-      "description": "Utilisateurs distincts ayant une annotation OUT au statut IN_PROGRESS.",
+      "description": "Par annotateur : nombre d'annotations OUT au statut IN_PROGRESS (tâches en cours) et DONE (terminées).",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -818,7 +818,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT a.user_email AS \"Email\",\n       count(*) AS \"Tâches en cours\"\nFROM annotation a\nJOIN annotation_task at ON at.annotation_id = a.id AND at.direction = 'OUT'\nJOIN task t ON t.id = at.task_id\nJOIN step s ON s.id = t.step_id\nWHERE a.annotation_status = 'IN_PROGRESS' AND s.project_id IN ($project) AND t.step_id IN ($step) AND t.id IN ($task)\nGROUP BY a.user_email\nORDER BY \"Tâches en cours\" DESC",
+          "rawSql": "SELECT a.user_email AS \"Email\",\n       count(*) FILTER (WHERE a.annotation_status = 'IN_PROGRESS') AS \"Tâches en cours\",\n       count(*) FILTER (WHERE a.annotation_status = 'DONE') AS \"Terminée\"\nFROM annotation a\nJOIN annotation_task at ON at.annotation_id = a.id AND at.direction = 'OUT'\nJOIN task t ON t.id = at.task_id\nJOIN step s ON s.id = t.step_id\nWHERE a.annotation_status IN ('IN_PROGRESS', 'DONE') AND s.project_id IN ($project) AND t.step_id IN ($step) AND t.id IN ($task)\nGROUP BY a.user_email\nORDER BY \"Tâches en cours\" DESC, \"Terminée\" DESC",
           "refId": "A"
         }
       ],
