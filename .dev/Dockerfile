@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=secret,id=ca-cert-bundle,target=/etc/ssl/certs/ca-certificates.crt \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --frozen --no-install-project --no-dev
+    uv sync --frozen --no-install-project --no-dev --no-build
 
 COPY pyproject.toml uv.lock ./
 COPY _version_scheme.py ./
@@ -31,7 +31,7 @@ ENV version=${APP_VERSION}
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=secret,id=ca-cert-bundle,target=/etc/ssl/certs/ca-certificates.crt \
-    uv sync --frozen --no-dev
+    uv sync --frozen --no-dev --no-build
 
 
 # Then, use a final image without uv
