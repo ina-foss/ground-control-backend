@@ -4,8 +4,6 @@ Defines Data Transfer Object (DTO) classes for media-related data structures.
 
 from __future__ import annotations
 
-from typing import Optional
-
 from pydantic import BaseModel, ConfigDict
 
 from ina_ground_control.models.media_model import MediaType
@@ -35,8 +33,8 @@ class MediaCreate(BaseModel):
 
     url: str
     type: MediaType
-    player_parameters: Optional[dict] | PlayerParameters = None
-    details: Optional[dict] = None
+    player_parameters: dict | None | PlayerParameters = None
+    details: dict | None = None
 
 
 class MediaDto(MediaCreate):
@@ -45,7 +43,7 @@ class MediaDto(MediaCreate):
     """
 
     id: int
-    tasks: Optional[list["TaskBaseDto"]]
+    tasks: list[TaskBaseDto] | None
 
     model_config = ConfigDict(from_attributes=True)
 

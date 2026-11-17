@@ -5,7 +5,6 @@ Defines Data Transfer Object (DTO) classes for user-related data structures.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -24,7 +23,7 @@ class UserDto(UserInfoResponse):
 
     projects: list[ProjectDetailDto] = []
     annotations: list[AnnotationCreate] = []
-    created_at: Optional[datetime]
+    created_at: datetime | None
 
     model_config = ConfigDict(from_attributes=True)
 

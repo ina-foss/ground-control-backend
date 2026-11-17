@@ -1,6 +1,8 @@
 # First, build the application in the `/app` directory.
 # See `Dockerfile` for details.
-FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS builder
+FROM python:3.12-slim-bookworm AS builder
+# Use a pinned uv release (the uv:*-bookworm images are no longer updated)
+COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /uvx /bin/
 
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_NATIVE_TLS=true
 
@@ -40,6 +42,9 @@ FROM python:3.12-slim-bookworm
 # Python executable must be the same, e.g., using `python:3.11-slim-bookworm`
 # will fail.
 
+# Create a non-root user to run the application
+RUN groupadd --system app && useradd --system --gid app --no-create-home app
+
 # Copy the application from the builder
 COPY --from=builder --chown=app:app /app /app
 
@@ -48,7 +53,8 @@ WORKDIR /app
 # Place executables in the environment at the front of the path
 ENV PATH="/app/.venv/bin:$PATH"
 
-
+# Drop root privileges
+USER app
 
 # Run database migrations and start the application
 CMD ["sh", "-c", "alembic upgrade head && uvicorn ina_ground_control.main:app --host 0.0.0.0 --port 8000"]

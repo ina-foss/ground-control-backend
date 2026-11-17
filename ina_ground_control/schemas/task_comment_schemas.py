@@ -3,7 +3,6 @@ Defines Data Transfer Object (DTO) classes for taskComment-related data structur
 """
 
 from datetime import datetime
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -13,7 +12,7 @@ class TaskCommentCreate(BaseModel):
     DTO to create a taskComment object
     """
 
-    comment: Optional[str]
+    comment: str | None
     task_id: int
     created_by: str
 
@@ -24,6 +23,6 @@ class TaskCommentDto(TaskCommentCreate):
     """
 
     id: int
-    created_at: Optional[datetime]
+    created_at: datetime | None
 
     model_config = ConfigDict(from_attributes=True)
