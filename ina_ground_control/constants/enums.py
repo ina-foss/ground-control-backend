@@ -95,6 +95,8 @@ class DisplayZone(str, Enum):
     SPAN_WORD = "span_word"
     SEGMENT = "segment"
     SPAN_GROUP = "span_group"
+    TIMELINE_GROUP = "timeline_group"
+    TIMELINE_SEGMENT = "timeline_segment"
 
 
 class DistributionMode(str, Enum):
