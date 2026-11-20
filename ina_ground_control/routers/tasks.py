@@ -274,7 +274,14 @@ def read_step_tasks(
 
 
 @router.post("/task", response_model=TaskWithIdDto)
-def create_task(task: TaskBaseDto, db: Session = Depends(get_db)):
+def create_task(
+    task: TaskBaseDto,
+    db: Session = Depends(get_db),
+    _authorization_result: AuthorizationResult = Depends(
+        CheckPermissionsFromDB([Permission.CREATE_TASK.value], MatchStrategy.AND)
+    ),
+    # pylint: disable=invalid-name
+):
     """
     Create a new task.
 
@@ -419,6 +426,10 @@ def update_task_status(task_id: int, status: Status, db: Session = Depends(get_d
 def activate_tasks(
     tasks_ids: List[int],
     db: Session = Depends(get_db),
+    _authorization_result: AuthorizationResult = Depends(
+        CheckPermissionsFromDB([Permission.ACTIVATE_TASK.value], MatchStrategy.AND)
+    ),
+    # pylint: disable=invalid-name
 ) -> List[TaskListDto]:
     """
     Activate a list of tasks.

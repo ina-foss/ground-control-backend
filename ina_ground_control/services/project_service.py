@@ -478,13 +478,13 @@ def get_projects_summary(
     current_user = request.scope.get("user", {})
     roles = current_user.roles
     user_email = current_user.email
-    is_admin = Permission.ADMIN_PROJECT.value in roles
+    can_read_all = Permission.READ_PROJECTS.value in roles
 
-    # For non-admin users, fetch relevant tasks separately
+    # For users who cannot read every project, fetch relevant tasks separately
     project_ids = [r.id for r in results]
     tasks_by_project = {}
 
-    if not is_admin and project_ids:
+    if not can_read_all and project_ids:
         start = time.perf_counter()
         tasks_by_project = _get_relevant_tasks_for_projects(db, project_ids, user_email)
         logger.info(
@@ -494,7 +494,7 @@ def get_projects_summary(
     # Build summary objects
     summaries = []
     for row in results:
-        task_ids = tasks_by_project.get(row.id) if not is_admin else None
+        task_ids = tasks_by_project.get(row.id) if not can_read_all else None
         summaries.append(
             {
                 "id": row.id,
@@ -660,7 +660,7 @@ def get_projects(
     roles = current_user.roles
     user_email = current_user.email
 
-    if Permission.ADMIN_PROJECT.value not in roles:
+    if Permission.READ_PROJECTS.value not in roles:
         start = time.perf_counter()
         for project in projects:
             get_relevant_task_for_user(project, user_email)

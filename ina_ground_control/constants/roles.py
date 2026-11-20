@@ -14,7 +14,6 @@ class Role(str, Enum):
     Each role corresponds to specific permissions.
     """
 
-    GC_ADMIN = "admin"
     GC_PROJECT_OWNER = "project_owner"
 
 
@@ -179,7 +178,6 @@ class Permission(str, Enum):
     """
 
     # Project
-    ADMIN_PROJECT = f"{GROUND_CONTROL}:{Resource.PROJECT.value}:{Role.GC_ADMIN.value}"
     CREATE_PROJECT = f"{GROUND_CONTROL}:{Resource.PROJECT.value}:{Action.CREATE.value}"
     READ_PROJECTS = f"{GROUND_CONTROL}:{Resource.PROJECT.value}:{Action.READ_ALL.value}"
     READ_PROJECT = f"{GROUND_CONTROL}:{Resource.PROJECT.value}:{Action.READ.value}"
@@ -302,7 +300,7 @@ def role_description_key(role_name: str) -> str:
     The back-end never stores or serves translated text: ``role.description``
     holds a key that the front-end resolves through its own i18n catalog, so
     the key is derived deterministically from the role/permission name
-    (``ground-control:project:admin`` -> ``roles.project.admin.description``).
+    (``ground-control:project:create`` -> ``roles.project.create.description``).
 
     Args:
         role_name (str): The role name (typically a ``Permission`` value).

@@ -25,7 +25,7 @@ from pydantic import BaseModel
 from pydantic.errors import PydanticInvalidForJsonSchema
 
 from ina_ground_control import get_engine, logger, settings
-from ina_ground_control.constants.roles import GROUND_CONTROL, Permission
+from ina_ground_control.constants.roles import Permission
 from ina_ground_control.exception.exceptions import (
     GroundControlException,
     GroundControlRequestValidationError,
@@ -62,7 +62,6 @@ app = FastAPI(
 # 1.auth Load settings from environment variables (USER_ADMIN_ prefix)
 settings_auth = UserAdminSettings(
     app_name=settings.application,
-    role_prefix=GROUND_CONTROL,
     admin_permission=Permission.ACCESS_CONTROL.value,
     database_url=(
         f"{settings.db_server}://{settings.db_username}:{settings.db_password}"

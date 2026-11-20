@@ -7,8 +7,7 @@ migration:
 * inserts every permission declared by :class:`Permission` into the ``role``
   table (the application stores permissions as role names),
 * ensures the default local admin user exists,
-* grants that admin ``ground-control:project:admin`` and
-  ``ground-control:access-control:manage``.
+* grants that admin ``ground-control:access-control:manage``.
 
 Every statement is idempotent (``ON CONFLICT DO NOTHING``), so re-running the
 migration or restarting the local application never fails. On test, staging and
@@ -47,7 +46,6 @@ DEFAULT_LOCAL_ADMIN_EMAIL = "admin@localhost.com"
 
 # Roles granted to the default local admin user.
 ADMIN_ROLES: tuple[Permission, ...] = (
-    Permission.ADMIN_PROJECT,
     Permission.ACCESS_CONTROL,
 )
 

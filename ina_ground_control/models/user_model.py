@@ -12,7 +12,6 @@ Classes:
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel
 from sqlalchemy import Boolean, Column, DateTime, String, UniqueConstraint, func
 from sqlalchemy.orm import relationship
 from sqlmodel import Field, Relationship, SQLModel
@@ -65,19 +64,6 @@ class User(SQLModel, table=True):
             "Annotation", backref="user", cascade="all, delete-orphan"
         )
     )
-
-
-class UserInfo(BaseModel):
-    """
-    A Pydantic model that represents user information.
-
-    Attributes:
-        email (Optional[str]): The email of the user.
-        roles (List[str]): A list of the roles assigned to the user.
-    """
-
-    email: Optional[str] = None
-    roles: List[str] = []
 
 
 from ina_ground_control.models.annotation_model import Annotation

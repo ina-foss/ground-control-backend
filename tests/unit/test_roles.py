@@ -5,8 +5,8 @@ from ina_ground_control.constants.roles import Permission, role_description_key
 
 def test_strips_ground_control_prefix_and_dots_the_rest():
     assert (
-        role_description_key("ground-control:project:admin")
-        == "roles.project.admin.description"
+        role_description_key("ground-control:project:create")
+        == "roles.project.create.description"
     )
 
 

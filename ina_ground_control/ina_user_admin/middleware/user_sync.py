@@ -59,8 +59,10 @@ async def map_user_from_jwt(request: Request, user_info: object) -> _SyncedUser:
     ``fastapi-keycloak-middleware``. It calls
     ``UserRepository.sync_user_from_jwt()`` on every authenticated request to:
 
-    * Create a new DB user for first-time logins (syncing prefixed JWT roles).
-    * Update name / last-login timestamp for returning users (DB roles unchanged).
+    * Create a new DB user, without any role, for first-time logins.
+    * Update name / last-login timestamp for returning users.
+
+    Roles are never read from the token: they are always loaded from the database.
 
     The returned ``_SyncedUser`` is stored in ``request.scope["user"]`` and
     subsequently read by ``CheckPermissionsFromDB``.
@@ -72,7 +74,6 @@ async def map_user_from_jwt(request: Request, user_info: object) -> _SyncedUser:
     Returns:
         A ``_SyncedUser`` instance with DB roles eagerly loaded.
     """
-    settings = request.app.state.user_admin_settings
     engine = request.app.state.user_admin_engine
     unk_email = "unknown@unknown.com"
 
@@ -91,19 +92,12 @@ async def map_user_from_jwt(request: Request, user_info: object) -> _SyncedUser:
     if not lastname:
         lastname = ""
 
-    jwt_roles: list[str] = []
-    if hasattr(user_info, "roles"):
-        raw = user_info.roles  # type: ignore[union-attr]
-        jwt_roles = list(raw) if raw else []
-
     with Session(engine) as session:
         repo = UserRepository(session)
         repo.sync_user_from_jwt(
             email=email,
             firstname=firstname,
             lastname=lastname,
-            jwt_roles=jwt_roles,
-            role_prefix=settings.role_prefix,
         )
 
         # Eagerly load the user and their roles to avoid detached-instance issues

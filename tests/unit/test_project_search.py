@@ -55,10 +55,10 @@ def db_session():
 
 @pytest.fixture()
 def request_stub():
-    """Minimal request exposing an admin user, as the summary service expects."""
+    """Minimal request exposing a user who can read every project, as the summary service expects."""
     return SimpleNamespace(
         scope={
-            "user": SimpleNamespace(email=ALICE, roles=[Permission.ADMIN_PROJECT.value])
+            "user": SimpleNamespace(email=ALICE, roles=[Permission.READ_PROJECTS.value])
         }
     )
 

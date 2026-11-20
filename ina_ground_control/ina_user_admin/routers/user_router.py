@@ -133,6 +133,7 @@ def create_user_router() -> APIRouter:
         ] = "email",
         sort_order: Literal["asc", "desc"] = "asc",
         search: str | None = None,
+        roles: list[str] | None = Query(default=None),
         _auth: AuthorizationResult = Depends(require_admin),
         db: Session = Depends(get_db),
     ) -> PaginatedUsersResponse:
@@ -144,6 +145,8 @@ def create_user_router() -> APIRouter:
             sort_by: Field to sort by (``email``, ``firstname``, etc.).
             sort_order: ``"asc"`` or ``"desc"``.
             search: Optional search string filtered against email/name fields.
+            roles: Optional list of role names (``?roles=a&roles=b``). Returns users
+                holding at least one of them.
             _auth: Admin permission check (injected).
             db: Database session (injected).
 
@@ -157,6 +160,7 @@ def create_user_router() -> APIRouter:
             sort_by=sort_by,
             sort_order=sort_order,
             search=search,
+            roles=roles,
         )
         total_pages = math.ceil(total / page_size) if page_size else 0
         items = [_build_user_response(u, repo) for u in users]

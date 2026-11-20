@@ -10,7 +10,6 @@ class UserAdminSettings(BaseSettings):
 
     Attributes:
         app_name: The name of the consuming application (e.g. "toolbox-ia").
-        role_prefix: Prefix used to filter JWT roles for sync (e.g. "toolbox-ia").
         keycloak_url: Base URL of the Keycloak server.
         keycloak_realm: Keycloak realm name.
         keycloak_client_id: Keycloak client ID for this application.
@@ -22,7 +21,6 @@ class UserAdminSettings(BaseSettings):
 
     # Identity
     app_name: str
-    role_prefix: str
 
     # Keycloak
     keycloak_url: str

@@ -72,6 +72,7 @@ class UserRepository(BaseRepository):
         sort_by: str,
         sort_order: str,
         search: str | None,
+        roles: list[str] | None = None,
     ) -> tuple[list[User], int]:
         """Return a paginated, optionally filtered and sorted list of users.
 
@@ -83,6 +84,9 @@ class UserRepository(BaseRepository):
             sort_order: ``"asc"`` or ``"desc"`` (case-insensitive). Defaults to ascending.
             search: Optional search string matched against email, firstname, and lastname
                     using a case-insensitive ``LIKE`` pattern. ``None`` disables filtering.
+            roles: Optional list of role names. When non-empty, only users holding at
+                   least one of these roles are returned. ``None`` or ``[]`` disables
+                   filtering.
 
         Returns:
             A 2-tuple of ``(users, total)`` where ``total`` is the count of matching
@@ -102,6 +106,14 @@ class UserRepository(BaseRepository):
                 | col(User.firstname).ilike(pattern)
                 | col(User.lastname).ilike(pattern)
             )
+
+        if roles:
+            users_with_roles = (
+                select(UserRole.user_email)
+                .join(Role, col(Role.id) == col(UserRole.role_id))
+                .where(col(Role.name).in_(roles))
+            )
+            stmt = stmt.where(col(User.email).in_(users_with_roles))
 
         # Determine sort column
         sort_column = {
@@ -569,70 +581,26 @@ class UserRepository(BaseRepository):
     # JWT sync
     # ------------------------------------------------------------------
 
-    def _sync_prefixed_jwt_roles(
-        self, email: str, jwt_roles: list[str], role_prefix: str
-    ) -> None:
-        """Additively assign the prefixed JWT roles to a user.
-
-        Only roles whose name starts with ``role_prefix`` are considered, so
-        internally-managed (non-prefixed) roles are never touched. Missing
-        ``Role`` rows are created on the fly. This is additive only: roles already
-        assigned are left in place and no role is ever removed (revocations made in
-        Keycloak are therefore not propagated).
-
-        Args:
-            email: The user's email address (must already exist in the DB).
-            jwt_roles: Full list of roles present in the JWT token.
-            role_prefix: Only roles whose name starts with this prefix are synced.
-        """
-        prefixed_roles = [r for r in jwt_roles if r.startswith(role_prefix)]
-        if not prefixed_roles:
-            return
-
-        existing_role_ids = {
-            ur.role_id
-            for ur in self._db_session.exec(
-                select(UserRole).where(UserRole.user_email == email)
-            ).all()
-        }
-        for role_name in prefixed_roles:
-            role = self._db_session.exec(
-                select(Role).where(Role.name == role_name)
-            ).first()
-            if role is None:
-                role = Role(name=role_name, description=role_description_key(role_name))
-                self._db_session.add(role)
-                self._db_session.flush()
-            if role.id not in existing_role_ids:
-                self._db_session.add(UserRole(user_email=email, role_id=role.id))
-                existing_role_ids.add(role.id)
-
     def sync_user_from_jwt(
         self,
         email: str,
         firstname: str | None,
         lastname: str | None,
-        jwt_roles: list[str],
-        role_prefix: str,
     ) -> User:
-        """Synchronise a user record from Keycloak JWT claims.
+        """Synchronise a user's profile from Keycloak JWT claims.
+
+        Roles are never read from the token: they are managed exclusively in the
+        database, through the user administration endpoints.
 
         Behaviour differs depending on whether the user already exists:
 
-        * **New user**: Creates the ``User`` record and assigns any JWT roles whose
-          name starts with ``role_prefix`` (creating the ``Role`` row if needed).
-        * **Existing user**: Updates ``firstname``, ``lastname``, and ``last_login_at``,
-          then additively assigns any newly granted prefixed JWT roles. Existing
-          roles are preserved and none are removed (revocations are not propagated),
-          and non-prefixed internally-managed roles are never touched.
+        * **New user**: Creates the ``User`` record, without any role.
+        * **Existing user**: Updates ``firstname``, ``lastname``, and ``last_login_at``.
 
         Args:
             email: The user's email address extracted from the JWT.
             firstname: First name from the JWT (``given_name`` claim).
             lastname: Last name from the JWT (``family_name`` claim).
-            jwt_roles: Full list of roles present in the JWT token.
-            role_prefix: Only roles whose name starts with this prefix are synced
-                to the DB.
 
         Returns:
             The created or updated ``User`` instance.
@@ -641,27 +609,19 @@ class UserRepository(BaseRepository):
         now = datetime.now(timezone.utc)
 
         if existing is None:
-            # New user: create + sync roles from JWT
             user = User(
                 email=email, firstname=firstname, lastname=lastname, last_login_at=now
             )
             self._db_session.add(user)
-            self._db_session.flush()
-
-            self._sync_prefixed_jwt_roles(email, jwt_roles, role_prefix)
-
             self._db_session.commit()
             self._db_session.refresh(user)
         else:
-            # Existing user: update name/login timestamp and additively sync roles
             if firstname:
                 existing.firstname = firstname
             if lastname:
                 existing.lastname = lastname
             existing.last_login_at = now
             existing.updated_at = now
-
-            self._sync_prefixed_jwt_roles(email, jwt_roles, role_prefix)
 
             self._db_session.commit()
             self._db_session.refresh(existing)

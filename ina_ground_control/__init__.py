@@ -1,10 +1,12 @@
 """Module ina_ground_control: Provides logging setup and access for the GroundControl service."""
 
 import logging.config
-import typing
 
 from ina_ground_control.config.settings import Settings
-from ina_ground_control.models.user_model import UserInfo
+
+# Imported for its side effect: the models have circular imports that only resolve
+# when ``user_model`` is loaded first.
+from ina_ground_control.models import user_model  # noqa: F401
 from ina_ground_control.utils.application_helpers import (
     get_application_version,
     setup_logging,
@@ -51,33 +53,6 @@ def get_engine(db_string: str):
     except Exception as e:
         logger.exception("Failed to create database engine : %s", str(e))
         raise
-
-
-async def map_user(userinfo: typing.Dict[str, typing.Any]) -> UserInfo:
-    """
-    Maps user information received from Keycloak to a User model instance.
-
-    Args:
-        userinfo (Dict[str, Any]): The user information dictionary.
-
-    Returns:
-        UserInfo: An instance of the UserInfo model.
-    """
-
-    # Map the fields from the userinfo to the UserInfo model
-    unk_email = "unknown@unknown.com"
-    if userinfo is not None:
-        user = UserInfo(
-            email=userinfo.get("email", unk_email),
-            roles=userinfo.get("roles", []),
-        )
-    else:
-        logger.warning(
-            "Userinfo is none check sso has userinfo enabled and token has roles: %s",
-            userinfo,
-        )
-        user = UserInfo(email=unk_email, roles=[])
-    return user
 
 
 SessionLocal = sessionmaker(  # pylint: disable=invalid-name

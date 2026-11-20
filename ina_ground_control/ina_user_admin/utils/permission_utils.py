@@ -40,16 +40,3 @@ def has_all_permissions(user_roles: list[str], required_permissions: list[str]) 
         ``user_roles``, else ``False``.
     """
     return all(p in user_roles for p in required_permissions)
-
-
-def filter_roles_by_prefix(roles: list[str], prefix: str) -> list[str]:
-    """Filter role names to only those starting with the given prefix.
-
-    Args:
-        roles: Full list of role name strings to filter.
-        prefix: The prefix string to match at the start of each role name.
-
-    Returns:
-        A new list containing only roles whose name starts with ``prefix``.
-    """
-    return [r for r in roles if r.startswith(prefix)]

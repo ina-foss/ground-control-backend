@@ -82,7 +82,14 @@ def search_plugins(plugin_id: int, query: str, db: Session = Depends(get_db)):
     response_model=list[PluginWithIdDto],
 )
 def read_plugins(
-    db: Session = Depends(get_db), step_id=int, plugin_type=str, zone=str
+    db: Session = Depends(get_db),
+    step_id=int,
+    plugin_type=str,
+    zone=str,
+    _authorization_result: AuthorizationResult = Depends(
+        CheckPermissionsFromDB([Permission.READ_PLUGINS.value], MatchStrategy.AND)
+    ),
+    # pylint: disable=invalid-name
 ) -> list[Plugin]:
     """Retrieve a list of plugins with pagination support."""
     plugins = get_plugins_crud(db, step_id=step_id, plugin_type=plugin_type, zone=zone)
@@ -94,6 +101,10 @@ def read_all_plugins(
     step_id: int,
     zone: Annotated[list[DisplayZone], Query()],
     db: Session = Depends(get_db),
+    _authorization_result: AuthorizationResult = Depends(
+        CheckPermissionsFromDB([Permission.READ_PLUGINS.value], MatchStrategy.AND)
+    ),
+    # pylint: disable=invalid-name
 ) -> list[Plugin]:
     """
     Retrieve plugins for a given step and display zone,
@@ -105,7 +116,14 @@ def read_all_plugins(
 
 # add new plugin
 @router.post("/plugin", response_model=PluginWithIdDto)
-def create_plugin(plugin: PluginCreate, db: Session = Depends(get_db)):
+def create_plugin(
+    plugin: PluginCreate,
+    db: Session = Depends(get_db),
+    _authorization_result: AuthorizationResult = Depends(
+        CheckPermissionsFromDB([Permission.CREATE_PLUGIN.value], MatchStrategy.AND)
+    ),
+    # pylint: disable=invalid-name
+):
     """
     Create a new plugin.
 

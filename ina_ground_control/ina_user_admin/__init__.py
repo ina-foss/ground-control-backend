@@ -94,22 +94,14 @@ def create_user_mapper(
 
         settings: UserAdminSettings = app.state.user_admin_settings
         engine = app.state.user_admin_engine
-        unk_email = "unknown@unknown.com"
 
         sub = userinfo.get("sub")
+        email = userinfo.get("email") or sub
+        if not email:
+            return None
+
         firstname = userinfo.get("given_name", "")
         lastname = userinfo.get("family_name", "")
-        jwt_roles = userinfo.get("roles") or []
-        preferred_username = userinfo.get(
-            "preferred_username",
-            userinfo.get("preferred_username", userinfo.get("client_id", "unknown")),
-        )
-        email = userinfo.get("email", preferred_username + "@unknown.com")
-
-        if not firstname:
-            firstname = email.split("@")[0] if email != unk_email else "Unknown"
-        if not lastname:
-            lastname = ""
 
         with Session(engine) as session:
             repo = UserRepository(session)
@@ -119,8 +111,6 @@ def create_user_mapper(
                     email=email,
                     firstname=firstname,
                     lastname=lastname,
-                    jwt_roles=jwt_roles,
-                    role_prefix=settings.role_prefix,
                 )
             else:
                 existing = session.get(User, email)
@@ -130,6 +120,13 @@ def create_user_mapper(
                         email,
                     )
                     return None
+                # The user exists (e.g. added by an admin): refresh the profile
+                # from the token anyway.
+                repo.sync_user_from_jwt(
+                    email=email,
+                    firstname=firstname,
+                    lastname=lastname,
+                )
 
             db_user = session.exec(select(User).where(User.email == email)).first()
             roles = list(

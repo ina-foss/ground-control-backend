@@ -487,15 +487,6 @@
           "attributes": {}
         },
         {
-          "id": "a1b2c3d4-1111-4aaa-b111-000000000001",
-          "name": "ground-control:project:admin",
-          "description": "Administrate a project",
-          "composite": false,
-          "clientRole": true,
-          "containerId": "e8ead713-f166-41cf-8e96-d34a8e705ab8",
-          "attributes": {}
-        },
-        {
           "id": "a1b2c3d4-1111-4aaa-b111-000000000002",
           "name": "ground-control:project:finish",
           "description": "Finish a project",
@@ -1144,15 +1135,6 @@
           "attributes": {}
         },
         {
-          "id": "b2c3d4e5-2222-4bbb-c222-000000000001",
-          "name": "ground-control:project:admin",
-          "description": "Administrate a project",
-          "composite": false,
-          "clientRole": true,
-          "containerId": "6e8deddb-b4d6-4e2e-b389-b397d3f74fcd",
-          "attributes": {}
-        },
-        {
           "id": "b2c3d4e5-2222-4bbb-c222-000000000002",
           "name": "ground-control:project:finish",
           "description": "Finish a project",
@@ -1251,15 +1233,6 @@
         {
           "id": "bb153879-2065-43de-b307-810eb7dd9563",
           "name": "ground-control:project:create",
-          "description": "",
-          "composite": false,
-          "clientRole": true,
-          "containerId": "6cc5a716-0880-47dc-b714-9a4967246b2f",
-          "attributes": {}
-        },
-        {
-          "id": "bb153879-2065-43de-b307-810eb7dd9598",
-          "name": "ground-control:project:admin",
           "description": "",
           "composite": false,
           "clientRole": true,
@@ -3561,7 +3534,6 @@
         "account": [
           "view-profile",
           "manage-account",
-          "ground-control:project:admin",
           "ground-control:project:create",
           "ground-control:project:update",
           "ground-control:project:delete",

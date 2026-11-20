@@ -66,7 +66,6 @@ class ProjectListDto(ProjectWithIdDto):
     created_at: datetime | None
     updated_at: datetime | None
     medias: list[MediaCreate]
-    # GC_ADMIN sees full steps and tasks
     steps: list[StepDetailDto] | None = []
     # Non-admin users get a "single task" [0]
     tasks_to_annotate: list[TaskWithIdDto] | None = None
