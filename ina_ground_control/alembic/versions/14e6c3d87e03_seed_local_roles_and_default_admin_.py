@@ -1,17 +1,16 @@
 """seed local roles and default admin assignments
 
-Local-only bootstrap. When — and only when — the application runs on a local
-environment (``GC_ENVIRONMENT`` set to one of :data:`LOCAL_ENVIRONMENTS`), this
-migration:
+Runs on every environment (local, dev, int, prod, ...) so the default admin
+always ends up with the same :data:`ADMIN_ROLES`, regardless of where the
+migration runs. This migration:
 
 * inserts every permission declared by :class:`Permission` into the ``role``
   table (the application stores permissions as role names),
-* ensures the default local admin user exists,
-* grants that admin ``ground-control:access-control:manage``.
+* ensures the default admin user exists,
+* grants that admin the full set of :data:`ADMIN_ROLES`.
 
 Every statement is idempotent (``ON CONFLICT DO NOTHING``), so re-running the
-migration or restarting the local application never fails. On test, staging and
-production the migration is a no-op: nothing is created and nothing is granted.
+migration or restarting the application never fails.
 
 Revision ID: 14e6c3d87e03
 Revises: c318404915cf
@@ -36,17 +35,26 @@ depends_on: Union[str, Sequence[str], None] = None
 
 logger = logging.getLogger("alembic.runtime.migration")
 
-# Environment names considered "local" (developer workstation / docker-compose).
-# The bootstrap only runs when ``GC_ENVIRONMENT`` explicitly names one of them,
-# so a deployment that does not set the variable is never seeded.
-LOCAL_ENVIRONMENTS: frozenset[str] = frozenset({"local"})
-
-# Default local admin, overridable with ``GC_LOCAL_ADMIN_EMAIL``.
+# Default admin, overridable with ``GC_LOCAL_ADMIN_EMAIL``.
 DEFAULT_LOCAL_ADMIN_EMAIL = "admin@localhost.com"
 
-# Roles granted to the default local admin user.
+# Roles granted to the default admin user, on every environment.
 ADMIN_ROLES: tuple[Permission, ...] = (
     Permission.ACCESS_CONTROL,
+    Permission.REVIEW_ANNOTATION,
+    Permission.CREATE_PLUGIN,
+    Permission.READ_PLUGINS,
+    Permission.ARCHIVE_PROJECT,
+    Permission.CREATE_PROJECT,
+    Permission.DELETE_PROJECT,
+    Permission.FINISH_PROJECT,
+    Permission.READ_PROJECTS,
+    Permission.UNARCHIVE_PROJECT,
+    Permission.UPDATE_PROJECT,
+    Permission.ACTIVATE_TASK,
+    Permission.CREATE_TASK,
+    Permission.DELETE_TASK,
+    Permission.UPDATE_EXPIRATION_DATTE,
 )
 
 # Stamped on the rows created here so that downgrade() only removes what this
@@ -60,10 +68,7 @@ SEED_DESCRIPTION = "Application permission seeded for local development"
 
 
 def upgrade() -> None:
-    """Seed roles and the default admin grants — local environments only."""
-    if not _is_local("upgrade"):
-        return
-
+    """Seed roles and the default admin grants, on every environment."""
     bind = op.get_bind()
     admin_email = _local_admin_email()
 
@@ -72,17 +77,14 @@ def upgrade() -> None:
     _grant_admin_roles(bind, admin_email)
 
     logger.info(
-        "Local bootstrap: %s granted %s",
+        "Bootstrap: %s granted %s",
         admin_email,
         ", ".join(role.value for role in ADMIN_ROLES),
     )
 
 
 def downgrade() -> None:
-    """Remove the local grants and the unused seeded roles — local only."""
-    if not _is_local("downgrade"):
-        return
-
+    """Remove the grants and the unused seeded roles added by this migration."""
     bind = op.get_bind()
 
     # 1. Drop only the grants created by this migration.
@@ -110,25 +112,6 @@ def downgrade() -> None:
     # The default admin user row itself is intentionally left in place: it is
     # also created by the regular Keycloak login flow, and deleting it would
     # cascade into the projects and annotations owned locally by that user.
-
-
-def _is_local(operation: str) -> bool:
-    """Return ``True`` on a local environment, logging the skipped ``operation``.
-
-    The environment is read from ``GC_ENVIRONMENT`` (already loaded from
-    ``.env.local`` by the Alembic env script). Anything that is not explicitly
-    listed in :data:`LOCAL_ENVIRONMENTS` — including an unset variable — is
-    treated as non-local.
-    """
-    environment = os.getenv("GC_ENVIRONMENT", "")
-    if environment.strip().lower() in LOCAL_ENVIRONMENTS:
-        return True
-    logger.info(
-        "Skipping local role bootstrap %s: GC_ENVIRONMENT=%r is not a local environment",
-        operation,
-        environment,
-    )
-    return False
 
 
 def _local_admin_email() -> str:
