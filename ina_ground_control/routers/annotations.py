@@ -19,6 +19,7 @@ from ina_ground_control.models.annotation_task_association import InOutEnum
 from ina_ground_control.schemas.annotation_schemas import (
     AnnotationDto,
     AnnotationFullCreate,
+    AnnotationStatusUpdate,
 )
 from ina_ground_control.services.annotation_service import (
     create_annotation_crud,
@@ -26,8 +27,10 @@ from ina_ground_control.services.annotation_service import (
     get_all_annotations_crud,
     get_annotations_by_id_crud,
     get_annotations_by_task_id_crud,
+    get_out_task_id,
     skip_annotation_crud,
     udpate_annotation_result_crud,
+    update_annotation_status_crud,
 )
 from ina_ground_control.services.task_service import recalculate_task_status
 
@@ -155,6 +158,28 @@ def finish_annotation(
             ErrorCode.RESOURCE_NOT_FOUND, resource="Annotation", id=annotation_id
         )
     recalculate_task_status(db, annotation.task[0].id)
+    return annotation
+
+
+@router.patch("/annotation/{annotation_id}/status", response_model=AnnotationDto)
+def update_annotation_status(
+    annotation_id: int,
+    data: AnnotationStatusUpdate,
+    db: Session = Depends(get_db),
+) -> AnnotationDto:
+    """
+    Change the status of an ``out`` annotation (``in-progress`` or ``done``).
+
+    An ``in`` annotation (the input data of a task) is rejected. The status of
+    the task the annotation is the output of is then recalculated against its
+    redundancy:
+    e.g. with a redundancy of 1, setting the annotation to ``done`` sets the task
+    to ``done``, and setting it back to ``in-progress`` sets the task back to
+    ``in-progress``.
+    """
+    annotation = update_annotation_status_crud(db, annotation_id, data.status)
+    recalculate_task_status(db, get_out_task_id(db, annotation_id))
+    db.refresh(annotation)
     return annotation
 
 

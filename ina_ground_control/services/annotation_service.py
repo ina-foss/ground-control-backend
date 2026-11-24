@@ -7,6 +7,7 @@ Functions:
 - get_annotations_by_id_crud
 - udpate_annotation_result_crud
 - finish_annotation_crud
+- update_annotation_status_crud
 """
 
 from datetime import datetime
@@ -251,6 +252,88 @@ def finish_annotation_crud(
     db_annotation.updated_at = func.now()
     db.commit()
     db.refresh(db_annotation)
+    return db_annotation
+
+
+def get_out_task_id(db: Session, annotation_id: int) -> Optional[int]:
+    """
+    Return the ID of the task the annotation is the ``OUT`` annotation of.
+
+    An annotation belongs to a single task.
+
+    Parameters:
+    db (Session): Session object which contains connection information.
+    annotation_id (int): Integer that corresponds to the annotation ID.
+
+    Returns:
+    Optional[int]: The task ID, ``None`` if the annotation is not an ``OUT``
+        annotation.
+    """
+    return (
+        db.query(AnnotationTask.task_id)
+        .filter(
+            AnnotationTask.annotation_id == annotation_id,
+            AnnotationTask.direction == InOutEnum.OUT,
+        )
+        .scalar()
+    )
+
+
+def update_annotation_status_crud(
+    db: Session, annotation_id: int, status: Status
+) -> Annotation:
+    """
+    Change the status of the annotation that matches the ID.
+
+    The former status is kept in ``previous_status``. Moving to ``DONE`` stamps
+    ``validated_at``; moving away from ``DONE`` clears it. Setting the current
+    status again changes nothing.
+
+    Only an ``OUT`` annotation (the result of a task) can be changed; an ``IN``
+    annotation is the input data of a task.
+
+    The status of the related task is not recalculated here: the caller must
+    call ``recalculate_task_status`` on :func:`get_out_task_id` (the task
+    service depends on this module).
+
+    Parameters:
+    db (Session): Session object which contains connection information.
+    annotation_id (int): Integer that corresponds to the annotation ID.
+    status (Status): The new status of the annotation.
+
+    Returns:
+    Annotation: The updated Annotation object.
+
+    Raises:
+    GroundControlException: If the annotation does not exist or is not an
+        ``OUT`` annotation.
+    """
+    db_annotation = get_annotations_by_id_crud(db, annotation_id)
+    if get_out_task_id(db, annotation_id) is None:
+        logger.warning(
+            "Annotation %d is not an output annotation: status not changed",
+            annotation_id,
+        )
+        raise GroundControlException(
+            ErrorCode.GENERIC_CLIENT_ERROR,
+            details="Only an annotation with direction 'out' can change status",
+        )
+    if db_annotation.annotation_status == status:
+        logger.info("Annotation %d is already %s", annotation_id, status.value)
+        return db_annotation
+
+    db_annotation.previous_status = db_annotation.annotation_status
+    db_annotation.annotation_status = status
+    db_annotation.validated_at = func.now() if status == Status.DONE else None
+    db_annotation.updated_at = func.now()
+    db.commit()
+    db.refresh(db_annotation)
+    logger.info(
+        "Annotation %d status: %s -> %s",
+        annotation_id,
+        db_annotation.previous_status.value,
+        status.value,
+    )
     return db_annotation
 
 

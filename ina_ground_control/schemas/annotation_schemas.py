@@ -5,7 +5,7 @@ Defines Data Transfer Object (DTO) classes for annotation-related data structure
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -57,3 +57,13 @@ class AnnotationDto(AnnotationCreate):
     validated_at: datetime | None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AnnotationStatusUpdate(BaseModel):
+    """
+    DTO to change the status of an annotation.
+
+    Only the statuses an annotator can toggle between are accepted.
+    """
+
+    status: Literal[Status.IN_PROGRESS, Status.DONE]
