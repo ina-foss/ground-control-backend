@@ -44,6 +44,8 @@ ADMIN_ROLES: tuple[Permission, ...] = (
     Permission.REVIEW_ANNOTATION,
     Permission.CREATE_PLUGIN,
     Permission.READ_PLUGINS,
+    Permission.DELETE_PLUGIN,
+    Permission.DELETE_STEP,
     Permission.ARCHIVE_PROJECT,
     Permission.CREATE_PROJECT,
     Permission.DELETE_PROJECT,
