@@ -49,7 +49,12 @@ def setup_user_admin(app: FastAPI, settings: UserAdminSettings) -> None:
             (Keycloak URLs, admin permission name, DB URL, etc.) is sourced from here —
             nothing is hardcoded.
     """
-    engine = create_engine(settings.database_url)
+    # pool_pre_ping: test each pooled connection before use and transparently
+    # reconnect if it was closed (idle timeout, pgpool/Postgres restart...).
+    # pool_recycle: replace connections older than 240s, before they go stale.
+    # Without these, the first login after an idle period hits a dead connection
+    # and the Keycloak middleware answers 401 on /userinfo.
+    engine = create_engine(settings.database_url, pool_pre_ping=True, pool_recycle=240)
     app.state.user_admin_settings = settings
     app.state.user_admin_engine = engine
 
