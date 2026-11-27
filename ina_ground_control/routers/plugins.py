@@ -86,9 +86,6 @@ def read_plugins(
     step_id=int,
     plugin_type=str,
     zone=str,
-    _authorization_result: AuthorizationResult = Depends(
-        CheckPermissionsFromDB([Permission.READ_PLUGINS.value], MatchStrategy.AND)
-    ),
     # pylint: disable=invalid-name
 ) -> list[Plugin]:
     """Retrieve a list of plugins with pagination support."""
@@ -101,9 +98,6 @@ def read_all_plugins(
     step_id: int,
     zone: Annotated[list[DisplayZone], Query()],
     db: Session = Depends(get_db),
-    _authorization_result: AuthorizationResult = Depends(
-        CheckPermissionsFromDB([Permission.READ_PLUGINS.value], MatchStrategy.AND)
-    ),
     # pylint: disable=invalid-name
 ) -> list[Plugin]:
     """
