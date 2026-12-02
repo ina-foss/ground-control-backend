@@ -1,0 +1,14 @@
+# This configuration is intended for development purpose, it's **your** responsibility to harden it for production
+#
+# Starts the whole stack with a single command: the backend API
+# (app.yml: Postgres, Keycloak, observability) and the frontend dev server
+# (front/.dev/app.dev.yml, hot-reload). Assumes the frontend repo is checked
+# out as a sibling directory of this one (../../front).
+#
+# Usage (from backend/.dev): docker compose -f full-stack.yml up --build
+# Stop:                      docker compose -f full-stack.yml down
+name: ground-control-full-stack
+
+include:
+  - app.yml
+  - path: ../../front/.dev/app.dev.yml

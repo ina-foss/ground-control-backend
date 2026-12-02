@@ -4,7 +4,7 @@ Content-Type: application/x-www-form-urlencoded
 
 grant_type = client_credentials &
 client_id = internal &
-client_secret = AOjTaQuuhuJV6JHb2yl4aNb7tvH3nW6a
+client_secret = Y0Djt_XpVlE90deTa_fvZUZOmeiK-gav
 
 > {%
     // Sauvegarde du token dans les variables globales

@@ -1,5 +1,121 @@
 # INA Ground Control API Developer Guide
 
+## Quick Start with Docker Only
+
+You can run the backend API with **only Docker** (Docker Engine or Docker Desktop with Compose v2) —
+no Python, uv or npm needed on your machine. The application is built inside the image, and the
+container applies the database migrations before starting the server.
+
+**Using Claude Code?** Skip the manual steps below — run the `run-full-stack`
+skill (type `/run-full-stack`) and it does all of it for you: starts the full
+stack (backend + frontend) and creates the example project with its video
+task, applying the Windows/proxy workarounds automatically. See
+`.claude/skills/run-full-stack/SKILL.md` for what it runs under the hood.
+
+### 1. (Optional) Set the plugin encryption key
+
+Required only to create plugins with a `client_secret`. Generate a key without Python:
+
+```bash
+echo "GC_SECRET_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')" > .dev/.env
+```
+
+`.dev/.env` is read automatically by Docker Compose and is git-ignored — never commit it.
+
+### 2. Start the stack
+
+```bash
+docker compose -f .dev/app.yml up -d --build
+```
+
+Ports 8000, 5432 and 9080 must be free (stop any local `uvicorn` first).
+This starts the API, PostgreSQL, Keycloak (with the `ground_control` realm imported) and the
+observability stack. The local admin user (`admin@localhost.com`) is created by the migrations.
+
+| Service | URL |
+|---|---|
+| API / Swagger | `http://localhost:8000/docs` |
+| Keycloak admin console | `http://localhost:9080` (`admin` / `admin`) |
+| Grafana | `http://localhost:3001` |
+
+Follow the logs with `docker compose -f .dev/app.yml logs -f app`, and stop everything with
+`docker compose -f .dev/app.yml down`.
+
+### 3. (Optional) Run the whole stack, backend + frontend
+
+`.dev/full-stack.yml` includes `app.yml` plus the
+[frontend](https://github.com/ina-foss/ground-control-frontend)'s own dev compose file
+(`front/.dev/app.dev.yml`), so both start together with a single command:
+
+```bash
+docker compose -f .dev/full-stack.yml up --build -d
+```
+
+This assumes the frontend repo is checked out as a sibling directory of this one (`../front`).
+It starts everything from step 2 above, plus the frontend dev server with hot-reload on
+`http://localhost:3000`. Stop it the same way: `docker compose -f .dev/full-stack.yml down`.
+
+### 4. (Optional) Create an example project with video tasks and plugins
+
+`.dev/exemple/` contains a minimal project — one "span" step with two
+`listitems` plugins (and their children), reproducing
+`../develop/project-configuration/toolbox-ia-transcription-summary` — and
+the script that creates it, `create_example.py`. It only uses `requests`
+(no internal INA package) and authenticates directly against the local
+Keycloak. Drop a video file named `demo.mp4` in `front/videos/` first, or
+pass `--video <filename>`.
+
+Run it inside the already-built backend image — no local Python/uv needed,
+and it avoids any local network/proxy restrictions entirely since the image's
+dependencies are already installed (image name is `ground-control-full-stack-app` after
+`full-stack.yml`, or `ground-control-app` after `app.yml` alone):
+
+```bash
+docker run --rm -v "$(pwd)/.dev/exemple:/exemple:ro" --network host \
+  --entrypoint /app/.venv/bin/python ground-control-full-stack-app \
+  /exemple/create_example.py --replace --activate
+```
+
+On Windows Git Bash, MSYS path conversion mangles the `-v`/`--entrypoint`
+paths above — disable it and use a `//c/...`-style absolute path instead:
+`MSYS_NO_PATHCONV=1 docker run --rm -v "//c/Users/<you>/projects/backend/.dev/exemple:/exemple:ro" ...`.
+This applies to every `docker run -v ...` below too; without it the bind
+mount silently resolves to a Git-install path instead of your intended
+folder.
+
+Calling `uv run .dev/exemple/create_example.py --replace --activate` directly
+only works if your local Python/uv has working TLS to PyPI — behind a
+restrictive corporate proxy it reliably fails with `invalid peer certificate:
+UnknownIssuer` while resolving dependencies, so prefer the Docker command
+above.
+
+Each task points to `http://localhost/videos/demo.mp4`, served by the
+frontend's Nginx+VOD stack (`front/.dev/app.yml`, see the
+[frontend developer guide](https://github.com/ina-foss/ground-control-frontend/blob/main/.docs/developer-guide.md#video-content-management)).
+That stack's build clones `nginx-vod-module` from GitHub over plain `git`,
+which can fail behind a restrictive corporate proxy (`fatal: could not read
+Username for 'https://github.com'`). If it fails, fall back to a plain `nginx:alpine`
+container serving `front/videos/` directly on port 8099, and point the
+example script at it with `--video-base-url http://localhost:8099/videos` —
+see the `run-full-stack` skill (`.claude/skills/run-full-stack/SKILL.md`) for
+the exact fallback command.
+
+**Note**: the local admin (`admin@localhost.com`) is seeded by the Alembic
+migration with the full `ADMIN_ROLES` set (project, task, plugin,
+annotation and access-control permissions), so this works out of the box on
+a fresh stack.
+
+### Limitations
+
+- **No hot reload (backend)**: the source code is copied into the image. Rebuild after each change
+  (`docker compose -f .dev/app.yml up -d --build app`).
+- **Tests, linting and new migrations** (`alembic revision`) still require the local Python setup
+  described below.
+
+---
+
+## Local Python Setup
+
 ### Prerequisites
 
 - Python 3.10 or higher
@@ -96,7 +212,7 @@ The API will be available at:
 
 - **API**: `http://localhost:8000`
 - **Interactive Docs**: `http://localhost:8000/docs`
-- **OpenAPI Schema**: `http://localhost:8000/openapi.json`
+- **OpenAPI Schema**: `http://localhost:8000/docs/openapi.json`
 
 ### Testing
 

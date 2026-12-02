@@ -3,11 +3,12 @@ name = "ina-ground-control"
 dynamic = ["version"]
 description = "INA Ground Control"
 authors = [
+    { name = "Denis RAKULAN", email = "drakulan-prestataire@ina.fr" },
     { name = "Pablo RATOUIT", email = "pratouit-prestataire@ina.fr" },
     { name = "Benjamin ELKAYS", email = "belkays@ina.fr" },
     { name = "Molka JELASSI", email = "mjelassi-prestataire@ina.fr" },
-    { name = "Denis RAKULAN", email = "drakulan-prestataire@ina.fr" },
-    { name = "HOUNAIDA REKIK", email = "hrekik-prestataire@ina.fr" },
+    { name = "Hounaida REKIK", email = "hrekik-prestataire@ina.fr" },
+    { name = "Aziza Melouani", email = "amelouani-prestataire@ina.fr" },
 ]
 readme = "README.md"
 requires-python = ">=3.11"

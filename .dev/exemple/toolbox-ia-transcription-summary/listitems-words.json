@@ -1,0 +1,181 @@
+{
+  "name": "erreur_contenu",
+  "type": "listitems",
+  "data_categories": "",
+  "data_property": "research_base_item",
+  "display_zone": "span_word",
+  "available_plugins": {
+    "1": "information_inventée",
+    "2": "information_déformée",
+    "3": "attribution_erronée",
+    "4": "interprétation_abusive",
+    "5": "entité_nommée_fausse",
+    "6": "ton_inapproprié"
+  },
+  "config_data": {
+    "type": "plugin_static_data",
+    "data_source": "[{\"id\":\"1\",\"extId\":\"1\",\"label\":\"Information inventée\",\"group\":\"Fidélité à la source\",\"tooltip\":\"Fait, chiffre ou nom absent de la transcription\",\"editable\":\"\"},{\"id\":\"2\",\"extId\":\"2\",\"label\":\"Information déformée\",\"group\":\"Fidélité à la source\",\"tooltip\":\"Fait présent mais modifié (chiffre, date, sens inversé)\",\"editable\":\"\"},{\"id\":\"3\",\"extId\":\"3\",\"label\":\"Attribution erronée\",\"group\":\"Fidélité à la source\",\"tooltip\":\"Parole ou position attribuée à la mauvaise personne\",\"editable\":\"\"},{\"id\":\"4\",\"extId\":\"4\",\"label\":\"Interprétation abusive\",\"group\":\"Fidélité à la source\",\"tooltip\":\"Affirmation qui ne repose pas sur des éléments de la transcription\",\"editable\":\"\"},{\"id\":\"5\",\"extId\":\"5\",\"label\":\"Entité nommée fausse (PP)\",\"group\":\"Fidélité à la source\",\"tooltip\":\"Nom/Prénom mal orthographié dans le résumé\",\"editable\":\"\"},{\"id\":\"6\",\"extId\":\"6\",\"label\":\"Ton inapproprié\",\"group\":\"Qualité linguistique\",\"tooltip\":\"Prise de position vis-à-vis des propos rapportés. Ex : trop emphase\",\"editable\":\"\"}]",
+    "data_type": "json",
+    "token_url": null,
+    "client_id": null,
+    "client_secret": null,
+    "search_query": "",
+    "response_id_key": "$[*].id",
+    "response_ext_id_key": "$[*].extId",
+    "response_label_key": "$[*].label",
+    "response_group_key": "$[*].group",
+    "response_tooltip_key": "$[*].tooltip",
+    "response_editable_key": "$[*].editable"
+  },
+  "display_config": {
+    "main_plugin": true,
+    "multiple_values": true,
+    "max_items": 4,
+    "order": 1,
+    "label": "Type",
+    "count_visibility": false,
+    "is_required": true
+  },
+  "enable_search": false,
+  "children": [
+         {
+      "name": "information_inventée",
+      "type": "inputlabel",
+      "data_categories": "search",
+      "display_zone": "span_word",
+
+      "config_data": {
+        "type": "plugin_wikidata",
+        "data_source": "https://www.wikidata.org/w/api.php",
+        "data_type": "json"
+      },
+      "display_config": {
+        "required_value": false,
+        "label": "Commentaire",
+        "multiple_values": false,
+        "order": 1,
+        "default_value": "pi pi-external-link",
+        "count_visibility": false
+      },
+      "enable_search": true,
+      "data_property": "information_inventée",
+      "children": []
+    },
+     {
+      "name": "information_déformée",
+      "type": "inputlabel",
+      "data_categories": "search",
+      "display_zone": "span_word",
+
+      "config_data": {
+        "type": "plugin_wikidata",
+        "data_source": "https://www.wikidata.org/w/api.php",
+        "data_type": "json"
+      },
+      "display_config": {
+        "required_value": false,
+        "label": "Commentaire",
+        "multiple_values": false,
+        "order": 1,
+        "default_value": "pi pi-external-link",
+        "count_visibility": false
+      },
+      "enable_search": true,
+      "data_property": "information_déformée",
+      "children": []
+    },
+     {
+      "name": "attribution_erronée",
+      "type": "inputlabel",
+      "data_categories": "search",
+      "display_zone": "span_word",
+
+      "config_data": {
+        "type": "plugin_wikidata",
+        "data_source": "https://www.wikidata.org/w/api.php",
+        "data_type": "json"
+      },
+      "display_config": {
+        "required_value": false,
+        "label": "Commentaire",
+        "multiple_values": false,
+        "order": 1,
+        "default_value": "pi pi-external-link",
+        "count_visibility": false
+      },
+      "enable_search": true,
+      "data_property": "attribution_erronée",
+      "children": []
+    },
+     {
+      "name": "interprétation_abusive",
+      "type": "inputlabel",
+      "data_categories": "search",
+      "display_zone": "span_word",
+
+      "config_data": {
+        "type": "plugin_wikidata",
+        "data_source": "https://www.wikidata.org/w/api.php",
+        "data_type": "json"
+      },
+      "display_config": {
+        "required_value": false,
+        "label": "Commentaire",
+        "multiple_values": false,
+        "order": 1,
+        "default_value": "pi pi-external-link",
+        "count_visibility": false
+      },
+      "enable_search": true,
+      "data_property": "généralisation_abusive",
+      "children": []
+    },
+     {
+      "name": "entité_nommée_fausse",
+      "type": "inputlabel",
+      "data_categories": "search",
+      "display_zone": "span_word",
+
+      "config_data": {
+        "type": "plugin_wikidata",
+        "data_source": "https://www.wikidata.org/w/api.php",
+        "data_type": "json"
+      },
+      "display_config": {
+        "required_value": false,
+        "label": "Commentaire",
+        "multiple_values": false,
+        "order": 1,
+        "default_value": "pi pi-external-link",
+        "count_visibility": false
+      },
+      "enable_search": true,
+      "data_property": "entité_nommée_fausse",
+      "children": []
+    },
+     {
+      "name": "ton_inapproprié",
+      "type": "inputlabel",
+      "data_categories": "search",
+      "display_zone": "span_word",
+
+      "config_data": {
+        "type": "plugin_wikidata",
+        "data_source": "https://www.wikidata.org/w/api.php",
+        "data_type": "json"
+      },
+      "display_config": {
+        "required_value": false,
+        "label": "Commentaire",
+        "multiple_values": false,
+        "order": 1,
+        "default_value": "pi pi-external-link",
+        "count_visibility": false
+      },
+      "enable_search": true,
+      "data_property": "ton_inapproprié",
+      "children": []
+    }
+  ]
+}
+

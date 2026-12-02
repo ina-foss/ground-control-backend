@@ -43,6 +43,9 @@ services:
       - GC_DB_PASSWORD=
       - GC_DB_PORT=5432
 
+      # Plugin secret encryption (Fernet key).
+      - GC_SECRET_ENCRYPTION_KEY=${GC_SECRET_ENCRYPTION_KEY:-}
+
       # SSO Configuration
       - GC_SSO_URL=http://keycloak:9080
       - GC_SSO_REALM=ground_control
@@ -52,7 +55,7 @@ services:
       # CORS Settings
       - GC_CORS_ALLOW_ORIGINS=["http://localhost:3000", "http://localhost:8000"]
       - GC_CORS_ALLOW_CREDENTIALS=true
-      - GC_CORS_ALLOW_METHODS=["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+      - GC_CORS_ALLOW_METHODS=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
       - GC_CORS_ALLOW_HEADERS=["*"]
 
       # Observability: spans pushed to Tempo (.dev/monitoring.yml)

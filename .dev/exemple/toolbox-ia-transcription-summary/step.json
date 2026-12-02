@@ -1,0 +1,16 @@
+{
+  "title": "Toolbox IA — évaluation des résumés",
+  "description": "Évaluation de résumés générés par IA. Par segment : erreurs de structure (thématique absente ou inventée, ordre non respecté, fusion ou découpage erroné, timecode incorrect). Par passage : erreurs de contenu (information inventée ou déformée, attribution erronée, interprétation abusive, entité nommée fausse, ton inapproprié). Chaque erreur est accompagnée d'un commentaire.",
+  "annotation_type": "span",
+  "pinned_at": null,
+  "status": "draft",
+  "redundancy": 1,
+  "completeness_rate": 100,
+  "allow_empty_annotation": true,
+  "max_tasks_per_person": 1,
+  "settings": {
+    "mode": "multi",
+    "control_panel": true,
+    "ui": "new"
+  }
+}
