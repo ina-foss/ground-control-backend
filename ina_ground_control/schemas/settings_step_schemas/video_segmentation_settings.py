@@ -3,18 +3,18 @@
 from pydantic import Field
 
 from ina_ground_control.schemas.settings_step_schemas.common_settings import (
-    DisplayableStepSettings,
-    DisplaySettings,
-    DisplaySettingsGroup,
+    ControlPanelDisplaySettings,
+    ControlPanelDisplaySettingsGroup,
+    ControlPanelStepSettings,
 )
 
 
-class VideoSegmentationSettings(DisplayableStepSettings):
-    """Settings of a VIDEO_SEGMENTATION step."""
+class VideoSegmentationSettings(ControlPanelStepSettings):
+    """Settings of a VIDEO_SEGMENTATION step (the control panel is a display parameter)."""
 
-    display: DisplaySettingsGroup = Field(
-        default_factory=lambda: DisplaySettingsGroup(
-            value=DisplaySettings(
+    display: ControlPanelDisplaySettingsGroup = Field(
+        default_factory=lambda: ControlPanelDisplaySettingsGroup(
+            value=ControlPanelDisplaySettings(
                 tc_bloc=True,
                 tc_segment=False,
                 segment_number=False,
@@ -24,8 +24,4 @@ class VideoSegmentationSettings(DisplayableStepSettings):
     quick_create: bool = Field(
         default=False,
         description="Allow to create segment without automatically opening its modal",
-    )
-    control_panel: bool = Field(
-        default=True,
-        description="Whether the video segmentation control panel is shown in the task view.",
     )

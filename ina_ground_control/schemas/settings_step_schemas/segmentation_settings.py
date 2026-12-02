@@ -3,23 +3,21 @@
 from pydantic import Field
 
 from ina_ground_control.schemas.settings_step_schemas.common_settings import (
-    DisplayableStepSettings,
-    DisplaySettings,
-    DisplaySettingsGroup,
+    ControlPanelDisplaySettings,
+    ControlPanelDisplaySettingsGroup,
+    ControlPanelStepSettings,
 )
 
 
-class SegmentationSettings(DisplayableStepSettings):
-    display: DisplaySettingsGroup = Field(
-        default_factory=lambda: DisplaySettingsGroup(
-            value=DisplaySettings(
+class SegmentationSettings(ControlPanelStepSettings):
+    """Settings of a SEGMENTATION step (the control panel is a display parameter)."""
+
+    display: ControlPanelDisplaySettingsGroup = Field(
+        default_factory=lambda: ControlPanelDisplaySettingsGroup(
+            value=ControlPanelDisplaySettings(
                 tc_bloc=True,
                 tc_segment=False,
                 segment_number=False,
             )
         )
-    )
-    control_panel: bool = Field(
-        default=True,
-        description="Whether the segmentation control panel is shown in the task view.",
     )

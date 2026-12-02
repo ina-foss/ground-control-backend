@@ -2,7 +2,7 @@
 
 from typing import Any, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ina_ground_control.constants.enums import LaunchMode
 
@@ -85,6 +85,15 @@ class DisplaySettings(BaseModel):
     )
 
 
+class ControlPanelDisplaySettings(DisplaySettings):
+    """Display parameters of the step types whose task view has a control panel."""
+
+    control_panel: BoolSetting = Field(
+        default_factory=lambda: BoolSetting(value=True),
+        description="Whether the control panel (right panel) is shown in the task view.",
+    )
+
+
 class SynchronizationSettings(BaseModel):
     """Player / transcription synchronization parameters of a step."""
 
@@ -107,6 +116,12 @@ class SynchronizationSettings(BaseModel):
 class DisplaySettingsGroup(Setting):
     is_visible: bool = True
     value: DisplaySettings | None = Field(default_factory=DisplaySettings)
+
+
+class ControlPanelDisplaySettingsGroup(DisplaySettingsGroup):
+    value: ControlPanelDisplaySettings | None = Field(
+        default_factory=ControlPanelDisplaySettings
+    )
 
 
 class SynchronizationSettingsGroup(Setting):
@@ -135,12 +150,51 @@ class DisplayableStepSettings(BaseStepSettings):
     synchronization: SynchronizationSettingsGroup = Field(
         default_factory=SynchronizationSettingsGroup
     )
-    comments: bool = True
+    # Same {"value", "is_visible"} shape as the other parameters; a bare boolean
+    # (legacy settings / older clients) is coerced by ``Setting``.
+    comments: BoolSetting = Field(default_factory=lambda: BoolSetting(value=True))
 
-    @field_validator("comments", mode="before")
-    @classmethod
-    def _unwrap_comments(cls, data: Any) -> Any:
-        """Accept the ``{"value", "is_visible"}`` shape some clients still send."""
-        if isinstance(data, dict) and "value" in data:
-            return data["value"]
+
+def move_legacy_control_panel(data: Any) -> Any:
+    """Move a legacy root ``control_panel`` boolean into ``display``.
+
+    Settings persisted (or sent by older clients) before the control panel
+    became a display parameter keep a root ``control_panel`` flag. It is moved
+    to ``display.value.control_panel`` unless the display already defines it,
+    and is dropped when the whole display group is hidden.
+    """
+    if not isinstance(data, dict) or "control_panel" not in data:
         return data
+    data = dict(data)
+    control_panel = data.pop("control_panel")
+    display = data.get("display")
+    if display is None:
+        data["display"] = {"value": {"control_panel": control_panel}}
+        return data
+    if not isinstance(display, dict):
+        return data
+    if display.keys() & {"value", "is_visible"}:
+        # {"value": {...}, "is_visible": ...} shape
+        if display.get("is_visible") is False:
+            return data
+        value = display.get("value")
+        value = dict(value) if isinstance(value, dict) else {}
+        value.setdefault("control_panel", control_panel)
+        data["display"] = {**display, "value": value}
+    else:
+        # legacy flat mapping of display parameters
+        data["display"] = {"control_panel": control_panel, **display}
+    return data
+
+
+class ControlPanelStepSettings(DisplayableStepSettings):
+    """Displayable step settings whose display group also holds the control panel."""
+
+    display: ControlPanelDisplaySettingsGroup = Field(
+        default_factory=ControlPanelDisplaySettingsGroup
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _move_legacy_control_panel(cls, data: Any) -> Any:
+        return move_legacy_control_panel(data)

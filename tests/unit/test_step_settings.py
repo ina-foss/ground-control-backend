@@ -50,7 +50,7 @@ def test_create_span_without_settings_uses_defaults(db_session: Session):
     )
 
     assert step.settings["mode"] == SpanMode.MONO.value
-    assert step.settings["comments"] is True
+    assert step.settings["comments"] == {"value": True, "is_visible": True}
     assert step.settings["display"]["value"]["span"]["value"] is True
     assert (
         step.settings["synchronization"]["value"]["launch_mode"]["value"]
@@ -69,7 +69,7 @@ def test_create_span_with_partial_settings_completes_defaults(db_session: Sessio
     # ... and every missing field is filled with the SPAN defaults.
     assert step.settings["display"]["value"]["tc_bloc"]["value"] is True
     assert step.settings["synchronization"]["value"]["before_word"]["value"] == 2
-    assert step.settings["comments"] is True
+    assert step.settings["comments"] == {"value": True, "is_visible": True}
 
 
 def test_create_video_segmentation_defaults(db_session: Session):
@@ -83,13 +83,21 @@ def test_create_video_segmentation_defaults(db_session: Session):
     assert "synchronization" in step.settings
 
 
-def test_create_auto_summary_has_no_display_or_sync(db_session: Session):
-    step = create_step_crud(
-        StepCreate(**_step_payload(AnnotationType.AUTO_SUMMARY)), db_session
+@pytest.mark.parametrize(
+    "annotation_type", [AnnotationType.AUTO_SUMMARY, AnnotationType.TRANSCRIPTION]
+)
+def test_create_step_has_segmentation_settings(
+    db_session: Session, annotation_type: AnnotationType
+):
+    step = create_step_crud(StepCreate(**_step_payload(annotation_type)), db_session)
+    segmentation = create_step_crud(
+        StepCreate(**_step_payload(AnnotationType.SEGMENTATION)), db_session
     )
 
-    # Auto summary exposes no display / synchronization / comment settings.
-    assert step.settings == {}
+    # Auto summary and transcription expose the same settings as a segmentation.
+    assert step.settings == segmentation.settings
+    assert step.settings["display"]["value"]["control_panel"]["value"] is True
+    assert step.settings["comments"] == {"value": True, "is_visible": True}
 
 
 def test_update_step_settings(db_session: Session):
@@ -102,7 +110,7 @@ def test_update_step_settings(db_session: Session):
     )
 
     assert updated.settings["mode"] == "multi"
-    assert updated.settings["comments"] is False
+    assert updated.settings["comments"] == {"value": False, "is_visible": True}
     # Untouched fields are still completed with the defaults.
     assert updated.settings["display"]["value"]["span"]["value"] is True
 
@@ -164,7 +172,8 @@ def test_every_display_sync_param_is_a_value_visibility_pair(
         *step.settings["display"]["value"].values(),
         *step.settings["synchronization"]["value"].values(),
     ]
-    assert len(params) == 11
+    # 6 display (control_panel included for SPAN) + 6 synchronization parameters
+    assert len(params) == 12
     for param in params:
         assert set(param) == {"value", "is_visible"}
         assert param["is_visible"] is True
@@ -267,7 +276,7 @@ def test_legacy_scalar_settings_are_coerced(db_session: Session):
         {"comments": False, "display": {"span": False}},
     )
 
-    assert updated.settings["comments"] is False
+    assert updated.settings["comments"] == {"value": False, "is_visible": True}
     assert updated.settings["display"]["value"]["span"] == {
         "value": False,
         "is_visible": True,
@@ -337,7 +346,7 @@ def test_group_rejects_unknown_param(db_session: Session):
 
 
 def test_comments_accepts_value_visibility_shape(db_session: Session):
-    """Clients still sending comments as {value, is_visible} get a plain bool."""
+    """Comments is a {value, is_visible} parameter like the display / sync ones."""
     step = create_step_crud(
         StepCreate(**_step_payload(AnnotationType.SPAN)), db_session
     )
@@ -346,4 +355,144 @@ def test_comments_accepts_value_visibility_shape(db_session: Session):
         db_session, step.id, {"comments": {"value": False, "is_visible": True}}
     )
 
-    assert updated.settings["comments"] is False
+    assert updated.settings["comments"] == {"value": False, "is_visible": True}
+
+
+def test_span_control_panel_is_a_display_setting(db_session: Session):
+    step = create_step_crud(
+        StepCreate(**_step_payload(AnnotationType.SPAN)), db_session
+    )
+
+    assert "control_panel" not in step.settings
+    assert step.settings["display"]["value"]["control_panel"] == {
+        "value": True,
+        "is_visible": True,
+    }
+
+    updated = update_step_settings_crud(
+        db_session,
+        step.id,
+        {"display": {"value": {"control_panel": {"is_visible": False}}}},
+    )
+    assert updated.settings["display"]["value"]["control_panel"] == {
+        "value": None,
+        "is_visible": False,
+    }
+
+
+@pytest.mark.parametrize(
+    "settings, expected",
+    [
+        # root flag only
+        ({"control_panel": False}, {"value": False, "is_visible": True}),
+        # root flag next to a {value, is_visible} display group
+        (
+            {"control_panel": False, "display": {"value": {"span": True}}},
+            {"value": False, "is_visible": True},
+        ),
+        # root flag next to a legacy flat display mapping
+        (
+            {"control_panel": False, "display": {"span": True}},
+            {"value": False, "is_visible": True},
+        ),
+        # the display value wins over the legacy root flag
+        (
+            {
+                "control_panel": False,
+                "display": {"value": {"control_panel": {"value": True}}},
+            },
+            {"value": True, "is_visible": True},
+        ),
+    ],
+)
+def test_span_legacy_root_control_panel_is_moved_to_display(
+    db_session: Session, settings: dict, expected: dict
+):
+    step = create_step_crud(
+        StepCreate(**_step_payload(AnnotationType.SPAN, settings=settings)),
+        db_session,
+    )
+
+    assert "control_panel" not in step.settings
+    assert step.settings["display"]["value"]["control_panel"] == expected
+
+
+def test_span_legacy_root_control_panel_with_hidden_display(db_session: Session):
+    step = create_step_crud(
+        StepCreate(
+            **_step_payload(
+                AnnotationType.SPAN,
+                settings={"control_panel": True, "display": {"is_visible": False}},
+            )
+        ),
+        db_session,
+    )
+
+    assert "control_panel" not in step.settings
+    assert step.settings["display"] == {"value": None, "is_visible": False}
+
+
+def test_segmentation_control_panel_is_a_display_setting(db_session: Session):
+    step = create_step_crud(
+        StepCreate(**_step_payload(AnnotationType.SEGMENTATION)), db_session
+    )
+
+    assert "control_panel" not in step.settings
+    display = step.settings["display"]["value"]
+    assert display["control_panel"] == {"value": True, "is_visible": True}
+    assert display["tc_bloc"] == {"value": True, "is_visible": True}
+    assert display["tc_segment"] == {"value": False, "is_visible": True}
+    assert display["segment_number"] == {"value": False, "is_visible": True}
+
+
+def test_segmentation_legacy_root_control_panel_is_moved_to_display(
+    db_session: Session,
+):
+    step = create_step_crud(
+        StepCreate(
+            **_step_payload(
+                AnnotationType.SEGMENTATION, settings={"control_panel": False}
+            )
+        ),
+        db_session,
+    )
+
+    assert "control_panel" not in step.settings
+    assert step.settings["display"]["value"]["control_panel"] == {
+        "value": False,
+        "is_visible": True,
+    }
+
+
+def test_video_segmentation_control_panel_is_a_display_setting(db_session: Session):
+    step = create_step_crud(
+        StepCreate(
+            **_step_payload(
+                AnnotationType.VIDEO_SEGMENTATION,
+                settings={"control_panel": False, "quick_create": True},
+            )
+        ),
+        db_session,
+    )
+
+    # the legacy root flag is moved to the display group, quick_create stays at the root
+    assert "control_panel" not in step.settings
+    assert step.settings["display"]["value"]["control_panel"] == {
+        "value": False,
+        "is_visible": True,
+    }
+    assert step.settings["quick_create"] is True
+
+
+def test_hidden_comments_have_no_value(db_session: Session):
+    step = create_step_crud(
+        StepCreate(
+            **_step_payload(
+                AnnotationType.SPAN,
+                settings={"comments": {"value": True, "is_visible": False}},
+            )
+        ),
+        db_session,
+    )
+
+    assert step.settings["comments"] == {"value": None, "is_visible": False}

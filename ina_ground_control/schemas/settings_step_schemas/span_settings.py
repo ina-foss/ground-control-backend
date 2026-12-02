@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ina_ground_control.constants.enums import SpanMode
 from ina_ground_control.schemas.settings_step_schemas.common_settings import (
-    DisplayableStepSettings,
+    ControlPanelStepSettings,
 )
 from ina_ground_control.schemas.settings_step_schemas.step_settings_enum import (
     SpanAction,
@@ -30,8 +30,8 @@ class SpanMetadata(BaseModel):
     )
 
 
-class SpanSettings(DisplayableStepSettings):
-    """Settings of a SPAN step."""
+class SpanSettings(ControlPanelStepSettings):
+    """Settings of a SPAN step (the control panel is a display parameter)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -39,10 +39,6 @@ class SpanSettings(DisplayableStepSettings):
     ui: SpanUI = Field(
         default=SpanUI.CLASSIC,
         description="The UI to use for the span step.",
-    )
-    control_panel: bool = Field(
-        default=True,
-        description="Whether the span control panel is shown in the task view.",
     )
     metadata: SpanMetadata = Field(default_factory=SpanMetadata)
     actions: list[SpanAction] = Field(
