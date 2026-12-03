@@ -150,9 +150,9 @@ class DisplayableStepSettings(BaseStepSettings):
     synchronization: SynchronizationSettingsGroup = Field(
         default_factory=SynchronizationSettingsGroup
     )
-    # Same {"value", "is_visible"} shape as the other parameters; a bare boolean
-    # (legacy settings / older clients) is coerced by ``Setting``.
-    comments: BoolSetting = Field(default_factory=lambda: BoolSetting(value=True))
+    # Whether the annotator can comment. A plain boolean: unlike the other
+    # parameters there is no default value to set apart from its visibility.
+    comments: bool = True
 
 
 def move_legacy_control_panel(data: Any) -> Any:

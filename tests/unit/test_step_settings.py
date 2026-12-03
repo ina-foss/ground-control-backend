@@ -50,7 +50,7 @@ def test_create_span_without_settings_uses_defaults(db_session: Session):
     )
 
     assert step.settings["mode"] == SpanMode.MONO.value
-    assert step.settings["comments"] == {"value": True, "is_visible": True}
+    assert step.settings["comments"] is True
     assert step.settings["display"]["value"]["span"]["value"] is True
     assert (
         step.settings["synchronization"]["value"]["launch_mode"]["value"]
@@ -69,7 +69,7 @@ def test_create_span_with_partial_settings_completes_defaults(db_session: Sessio
     # ... and every missing field is filled with the SPAN defaults.
     assert step.settings["display"]["value"]["tc_bloc"]["value"] is True
     assert step.settings["synchronization"]["value"]["before_word"]["value"] == 2
-    assert step.settings["comments"] == {"value": True, "is_visible": True}
+    assert step.settings["comments"] is True
 
 
 def test_create_video_segmentation_defaults(db_session: Session):
@@ -97,7 +97,7 @@ def test_create_step_has_segmentation_settings(
     # Auto summary and transcription expose the same settings as a segmentation.
     assert step.settings == segmentation.settings
     assert step.settings["display"]["value"]["control_panel"]["value"] is True
-    assert step.settings["comments"] == {"value": True, "is_visible": True}
+    assert step.settings["comments"] is True
 
 
 def test_update_step_settings(db_session: Session):
@@ -110,7 +110,7 @@ def test_update_step_settings(db_session: Session):
     )
 
     assert updated.settings["mode"] == "multi"
-    assert updated.settings["comments"] == {"value": False, "is_visible": True}
+    assert updated.settings["comments"] is False
     # Untouched fields are still completed with the defaults.
     assert updated.settings["display"]["value"]["span"]["value"] is True
 
@@ -276,7 +276,7 @@ def test_legacy_scalar_settings_are_coerced(db_session: Session):
         {"comments": False, "display": {"span": False}},
     )
 
-    assert updated.settings["comments"] == {"value": False, "is_visible": True}
+    assert updated.settings["comments"] is False
     assert updated.settings["display"]["value"]["span"] == {
         "value": False,
         "is_visible": True,
@@ -345,17 +345,16 @@ def test_group_rejects_unknown_param(db_session: Session):
         update_step_settings_crud(db_session, step.id, {"display": {"unknown": True}})
 
 
-def test_comments_accepts_value_visibility_shape(db_session: Session):
-    """Comments is a {value, is_visible} parameter like the display / sync ones."""
+def test_comments_is_a_plain_boolean(db_session: Session):
+    """Comments is a boolean, the {value, is_visible} shape is rejected."""
     step = create_step_crud(
         StepCreate(**_step_payload(AnnotationType.SPAN)), db_session
     )
 
-    updated = update_step_settings_crud(
-        db_session, step.id, {"comments": {"value": False, "is_visible": True}}
-    )
-
-    assert updated.settings["comments"] == {"value": False, "is_visible": True}
+    with pytest.raises(ValidationError):
+        update_step_settings_crud(
+            db_session, step.id, {"comments": {"value": False, "is_visible": True}}
+        )
 
 
 def test_span_control_panel_is_a_display_setting(db_session: Session):
@@ -482,17 +481,3 @@ def test_video_segmentation_control_panel_is_a_display_setting(db_session: Sessi
         "is_visible": True,
     }
     assert step.settings["quick_create"] is True
-
-
-def test_hidden_comments_have_no_value(db_session: Session):
-    step = create_step_crud(
-        StepCreate(
-            **_step_payload(
-                AnnotationType.SPAN,
-                settings={"comments": {"value": True, "is_visible": False}},
-            )
-        ),
-        db_session,
-    )
-
-    assert step.settings["comments"] == {"value": None, "is_visible": False}
