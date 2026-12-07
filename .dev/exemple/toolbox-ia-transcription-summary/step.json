@@ -1,6 +1,6 @@
 {
-  "title": "Toolbox IA — évaluation des résumés",
-  "description": "Évaluation de résumés générés par IA. Par segment : erreurs de structure (thématique absente ou inventée, ordre non respecté, fusion ou découpage erroné, timecode incorrect). Par passage : erreurs de contenu (information inventée ou déformée, attribution erronée, interprétation abusive, entité nommée fausse, ton inapproprié). Chaque erreur est accompagnée d'un commentaire.",
+  "title": "AI Toolbox — summary evaluation",
+  "description": "Evaluation of AI-generated summaries. Per segment: structure errors (missing or invented topic, order not respected, wrong merge or split, incorrect timecode). Per passage: content errors (invented or distorted information, wrong attribution, unfounded interpretation, wrong named entity, inappropriate tone). Each error comes with a comment.",
   "annotation_type": "span",
   "pinned_at": null,
   "status": "draft",

@@ -1,34 +1,31 @@
-"""Crée dans Ground Control le projet d'exemple décrit par ce dossier.
+"""Create in Ground Control the example project described by this folder.
 
-Equivalent local et open-source du `create_project.py` du dépôt `develop` (qui
-dépend du package interne `ina-ground-control-client`, non publié hors du
-réseau INA) : ce script n'utilise que `requests`, déjà une dépendance du
-backend, et s'authentifie directement auprès du Keycloak local.
+This script only uses `requests`, already a backend dependency, and
+authenticates directly against the local Keycloak.
 
-Crée un projet avec, pour chaque sous-dossier contenant un `step.json`, une
-étape, ses plugins (tout `*.json` à la racine du dossier hors `step.json`,
-enfants inclus) et une tâche par fichier de `data/`, pointant vers un MP4
-local servi par le Nginx VOD du frontend (`../front/.dev/app.yml`,
-`http://localhost/videos/<fichier>`). Sert à vérifier qu'une tâche vidéo
-s'ouvre et se lit dans l'interface d'annotation.
+It creates a project with, for each sub-folder containing a `step.json`, a
+step, its plugins (every `*.json` at the root of the folder except
+`step.json`, children included) and one task per file of `data/`, pointing to
+a local MP4 file served by the frontend's Nginx VOD (`../front/.dev/app.yml`,
+`http://localhost/videos/<file>`). It is used to check that a video task
+opens and plays in the annotation interface.
 
-Prérequis :
-- La stack backend tourne (`docker compose -f .dev/app.yml up -d`).
-- Le stack frontend "Nginx + VOD" tourne, avec le fichier vidéo déposé dans
-  `front/videos/` (voir `front/.docs/developer-guide.md`, section
+Prerequisites:
+- The backend stack is running (`docker compose -f .dev/app.yml up -d`).
+- The frontend "Nginx + VOD" stack is running, with the video file dropped in
+  `front/videos/` (see `front/.docs/developer-guide.md`, section
   "Video Content Management").
-- `.dev/realm-config/ground_control-realm.json` doit avoir
-  `directAccessGrantsEnabled: true` sur le client `web_app` (c'est le cas par
-  défaut dans ce dépôt depuis l'ajout de ce script) : c'est ce qui permet à
-  ce script de se connecter sans navigateur.
+- `.dev/realm-config/ground_control-realm.json` must have
+  `directAccessGrantsEnabled: true` on the `web_app` client (the default in
+  this repository): this is what lets this script log in without a browser.
 
     uv run .dev/exemple/create_example.py
     uv run .dev/exemple/create_example.py --replace
     uv run .dev/exemple/create_example.py --video other-file.mp4 --activate
 
-Le compte admin local (`admin@localhost.com`) a déjà, via la migration
-Alembic (`ADMIN_ROLES`), toutes les permissions nécessaires — rien à
-octroyer.
+The local admin account (`admin@localhost.com`) already has, through the
+Alembic migration (`ADMIN_ROLES`), all the required permissions: nothing to
+grant.
 """
 
 import argparse
@@ -44,7 +41,7 @@ PROJECT_FILE = ROOT / "project.json"
 TIMEOUT_S = 30
 
 class GroundControlApi:
-    """Client minimal de l'API Ground Control, sans dépendance interne INA."""
+    """Minimal Ground Control API client, relying on `requests` only."""
 
     def __init__(self, api_base_url: str) -> None:
         self.api_base_url = api_base_url.rstrip("/")
@@ -65,9 +62,9 @@ class GroundControlApi:
         )
         if response.status_code != 200:
             sys.exit(
-                f"Authentification refusée ({response.status_code}) : {response.text}\n"
-                "Vérifiez que `directAccessGrantsEnabled` est bien activé pour le "
-                f"client '{client_id}' dans le realm '{realm}'."
+                f"Authentication refused ({response.status_code}): {response.text}\n"
+                "Check that `directAccessGrantsEnabled` is enabled for the "
+                f"client '{client_id}' in the realm '{realm}'."
             )
         token = response.json()["access_token"]
         self.session.headers["Authorization"] = f"Bearer {token}"
@@ -77,14 +74,14 @@ class GroundControlApi:
             method, f"{self.api_base_url}{path}", timeout=TIMEOUT_S, **kwargs
         )
         if not response.ok:
-            sys.exit(f"{description} : HTTP {response.status_code} {response.text[:500]}")
+            sys.exit(f"{description}: HTTP {response.status_code} {response.text[:500]}")
         return response.json() if response.content else None
 
     def find_projects(self, title: str, created_by: str) -> list[int]:
         projects = self._request(
             "GET",
             "/projects/summary",
-            f"recherche des projets '{title}'",
+            f"searching projects '{title}'",
             params={
                 "search": title,
                 "search_mode": "exact",
@@ -95,51 +92,51 @@ class GroundControlApi:
         return [p["id"] for p in projects if p["title"] == title]
 
     def delete_project(self, project_id: int) -> None:
-        self._request("DELETE", f"/project/{project_id}", f"suppression du projet {project_id}")
+        self._request("DELETE", f"/project/{project_id}", f"deleting project {project_id}")
 
     def create_project(self, body: dict[str, Any]) -> int:
-        return self._request("POST", "/project", "création du projet", json=body)["id"]
+        return self._request("POST", "/project", "creating the project", json=body)["id"]
 
     def step_ids(self, project_id: int) -> set[int]:
         steps = self._request(
-            "GET", f"/projects/{project_id}/steps", f"étapes du projet {project_id}"
+            "GET", f"/projects/{project_id}/steps", f"steps of project {project_id}"
         )
         return {step["id"] for step in steps}
 
     def create_step(self, body: dict[str, Any]) -> int:
-        """Crée l'étape et retourne son id.
+        """Create the step and return its id.
 
-        `POST /step` répond avec un `StepCreate`, sans id : on le retrouve en
-        comparant les étapes du projet avant et après la création.
+        `POST /step` answers with a `StepCreate`, without id: it is found by
+        comparing the steps of the project before and after the creation.
         """
         project_id = body["project_id"]
         before = self.step_ids(project_id)
-        self._request("POST", "/step", f"création de l'étape '{body['title']}'", json=body)
+        self._request("POST", "/step", f"creating step '{body['title']}'", json=body)
         created = self.step_ids(project_id) - before
         if len(created) != 1:
             sys.exit(
-                f"Impossible d'identifier l'étape '{body['title']}' créée "
-                f"(nouvelles étapes du projet : {sorted(created)})"
+                f"Unable to identify the created step '{body['title']}' "
+                f"(new steps of the project: {sorted(created)})"
             )
         return created.pop()
 
     def create_plugin(self, body: dict[str, Any]) -> int:
         return self._request(
-            "POST", "/plugin", f"création du plugin '{body['name']}'", json=body
+            "POST", "/plugin", f"creating plugin '{body['name']}'", json=body
         )["id"]
 
     def inject_task(self, step_id: int, body: dict[str, Any], activate: bool) -> int:
         return self._request(
             "POST",
             f"/step/{step_id}",
-            f"injection de la tâche '{body['task']['name']}'",
+            f"injecting task '{body['task']['name']}'",
             params={"activate": activate},
             json=body,
         )["id"]
 
 
 def with_step_id(plugin: dict[str, Any], step_id: int) -> dict[str, Any]:
-    """Injecte step_id à tous les niveaux : PluginCreate l'exige aussi sur chaque enfant."""
+    """Inject step_id at every level: PluginCreate also requires it on each child."""
     result = {**plugin, "step_id": step_id}
     if isinstance(plugin.get("children"), list):
         result["children"] = [
@@ -153,9 +150,9 @@ def build_task_body(
     task_file: dict[str, Any], video_base_url: str, step_id: int, user_email: str
 ) -> dict[str, Any]:
     video_url = f"{video_base_url.rstrip('/')}/{task_file['asset']['filename']}"
-    # Le player (AtomVideoAmalia) lit sa source depuis `annotation.result.asset.url`,
-    # pas depuis `media.url` : l'asset embarqué dans l'annotation doit donc avoir
-    # son propre `url` résolu, en plus du `media_type` déclaré dans data/*.json.
+    # The player (AtomVideoAmalia) reads its source from `annotation.result.asset.url`,
+    # not from `media.url`: the asset embedded in the annotation must therefore have
+    # its own resolved `url`, in addition to the `media_type` declared in data/*.json.
     asset = {**task_file["asset"], "url": video_url}
     return {
         "task": {
@@ -195,19 +192,19 @@ def main() -> int:
     parser.add_argument(
         "--video-base-url",
         default="http://localhost/videos",
-        help="Base URL servie par le Nginx VOD du frontend (front/.dev/app.yml)",
+        help="base URL served by the frontend's Nginx VOD (front/.dev/app.yml)",
     )
     parser.add_argument(
         "--video",
-        help="Force le nom de fichier vidéo pour toutes les tâches, au lieu de "
-        "celui déclaré dans chaque data/*.json",
+        help="force the video filename for every task, instead of "
+        "the one declared in each data/*.json",
     )
     parser.add_argument(
         "--replace",
         action="store_true",
-        help="supprime d'abord les projets de --email qui portent le titre de project.json",
+        help="first delete the projects of --email that have the title of project.json",
     )
-    parser.add_argument("--activate", action="store_true", help="active les tâches créées")
+    parser.add_argument("--activate", action="store_true", help="activate the created tasks")
     args = parser.parse_args()
 
     project = json.loads(PROJECT_FILE.read_text(encoding="utf-8"))
@@ -219,15 +216,15 @@ def main() -> int:
     if args.replace:
         for project_id in api.find_projects(project["title"], args.email):
             api.delete_project(project_id)
-            print(f"Projet {project_id} supprimé")
+            print(f"Project {project_id} deleted")
 
     project_id = api.create_project({**project, "created_by": args.email})
-    print(f"Projet créé : {project_id} ({args.api_base_url}/project/{project_id})")
+    print(f"Project created: {project_id} ({args.api_base_url}/project/{project_id})")
 
     for step_dir in step_dirs:
         step = json.loads((step_dir / "step.json").read_text(encoding="utf-8"))
         step_id = api.create_step({**step, "project_id": project_id})
-        print(f"  Étape '{step['title']}' créée : {step_id}")
+        print(f"  Step '{step['title']}' created: {step_id}")
 
         for plugin_file in sorted(step_dir.glob("*.json")):
             if plugin_file.name == "step.json":
@@ -235,7 +232,7 @@ def main() -> int:
             content = json.loads(plugin_file.read_text(encoding="utf-8"))
             for plugin in content if isinstance(content, list) else [content]:
                 plugin_id = api.create_plugin(with_step_id(plugin, step_id))
-                print(f"    Plugin '{plugin['name']}' ({plugin_file.name}) créé : {plugin_id}")
+                print(f"    Plugin '{plugin['name']}' ({plugin_file.name}) created: {plugin_id}")
 
         data_dir = step_dir / "data"
         if not data_dir.is_dir():
@@ -247,11 +244,11 @@ def main() -> int:
             body = build_task_body(task_file, args.video_base_url, step_id, args.email)
             task_id = api.inject_task(step_id, body, args.activate)
             video_url = body["media"]["url"]
-            print(f"    Tâche '{task_file['name']}' créée : {task_id} (vidéo : {video_url})")
+            print(f"    Task '{task_file['name']}' created: {task_id} (video: {video_url})")
 
     print(
-        f"\nOuvrez http://localhost:3000/projects/{project_id} dans le frontend pour vérifier "
-        "que la tâche se lit dans l'interface d'annotation."
+        f"\nOpen http://localhost:3000/projects/{project_id} in the frontend to check "
+        "that the task plays in the annotation interface."
     )
     return 0
 

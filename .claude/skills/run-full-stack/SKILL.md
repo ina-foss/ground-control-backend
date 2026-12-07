@@ -44,8 +44,8 @@ Follow logs: `docker compose -f .dev/full-stack.yml logs -f`.
 
 Always do this right after the stack is up — it's part of this skill, not a
 separate manual step. It populates the example project from `.dev/exemple/`
-— one "span" step with two `listitems` plugins (and their children), one video
-task, mirroring `../develop/project-configuration/toolbox-ia-transcription-summary`.
+— one "span" step with two `listitems` plugins (and their children) and one
+video task.
 
 Needs a video file named `demo.mp4` in `front/videos/` first.
 
@@ -125,5 +125,6 @@ docker compose -f .dev/full-stack.yml down
 
 - The frontend has hot-reload (source bind-mounted); the backend doesn't — rebuild after backend
   code changes (`docker compose -f .dev/full-stack.yml up -d --build app`).
-- See `docs/developer-guide.md` ("Run the whole stack, backend + frontend") and the root
-  `README.md` ("Running with Docker") for the full write-up.
+- See `docs/developer-guide.md` ("Run the whole stack, backend + frontend", "Creating an
+  Example Project" and "Troubleshooting") and the root `README.md` ("Getting Started") for the
+  full write-up.

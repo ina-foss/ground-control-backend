@@ -1,21 +1,21 @@
 {
-  "name": "erreur_structure",
+  "name": "structure_error",
   "type": "listitems",
   "data_categories": "",
   "data_property": "research_base_item",
   "display_zone": "segment",
   "available_plugins": {
-    "1": "séquence_absente_avant",
-    "2": "séquence_absente_apres",
-    "3": "thématique_inventée",
-    "4": "ordre_non_respecté",
-    "5": "fusion_erronée",
-    "6": "découpage_erronné",
-    "7": "timecode_incorrect"
+    "1": "missing_sequence_before",
+    "2": "missing_sequence_after",
+    "3": "invented_topic",
+    "4": "order_not_respected",
+    "5": "wrong_merge",
+    "6": "wrong_split",
+    "7": "incorrect_timecode"
   },
   "config_data": {
     "type": "plugin_static_data",
-    "data_source": "[{\"id\":\"1\",\"extId\":\"1\",\"label\":\"Thématique absente (avant)\",\"group\":\"Structure\",\"tooltip\":\"Thématique traitée dans l'émission est absente du résumé, avant celle-ci\",\"editable\":\"\"},{\"id\":\"2\",\"extId\":\"2\",\"label\":\"Thématique absente (après)\",\"group\":\"Structure\",\"tooltip\":\"La dernière thématique traitée dans l'émission est absente du résumé\",\"editable\":\"\"},{\"id\":\"3\",\"extId\":\"3\",\"label\":\"Thématique inventée\",\"group\":\"Structure\",\"tooltip\":\"Séquences dans un ordre différent de l'émission\",\"editable\":\"\"},{\"id\":\"4\",\"extId\":\"4\",\"label\":\"Ordre non respecté\",\"group\":\"Ordre\",\"tooltip\":\"Séquences dans un ordre différent de l’émission\",\"editable\":\"\"},{\"id\":\"5\",\"extId\":\"5\",\"label\":\"Fusion erronée\",\"group\":\"Découpage\",\"tooltip\":\"Plusieurs thématiques distinctes regroupées en une seule séquence\",\"editable\":\"\"},{\"id\":\"6\",\"extId\":\"6\",\"label\":\"Découpage erronné\",\"group\":\"Découpage\",\"tooltip\":\"Une thématique unique découpée en plusieurs séquences\",\"editable\":\"\"},{\"id\":\"7\",\"extId\":\"7\",\"label\":\"Timecode incorrect\",\"group\":\"Exactitude des timecodes\",\"tooltip\":\"Écart > 3 s par rapport au début ou à la fin réelle du sujet\",\"editable\":\"\"}]",
+    "data_source": "[{\"id\":\"1\",\"extId\":\"1\",\"label\":\"Missing topic (before)\",\"group\":\"Structure\",\"tooltip\":\"A topic covered in the broadcast is missing from the summary, before this one\",\"editable\":\"\"},{\"id\":\"2\",\"extId\":\"2\",\"label\":\"Missing topic (after)\",\"group\":\"Structure\",\"tooltip\":\"The last topic covered in the broadcast is missing from the summary\",\"editable\":\"\"},{\"id\":\"3\",\"extId\":\"3\",\"label\":\"Invented topic\",\"group\":\"Structure\",\"tooltip\":\"Topic present in the summary but not covered in the broadcast\",\"editable\":\"\"},{\"id\":\"4\",\"extId\":\"4\",\"label\":\"Order not respected\",\"group\":\"Order\",\"tooltip\":\"Sequences in a different order from the broadcast\",\"editable\":\"\"},{\"id\":\"5\",\"extId\":\"5\",\"label\":\"Wrong merge\",\"group\":\"Segmentation\",\"tooltip\":\"Several distinct topics merged into a single sequence\",\"editable\":\"\"},{\"id\":\"6\",\"extId\":\"6\",\"label\":\"Wrong split\",\"group\":\"Segmentation\",\"tooltip\":\"A single topic split into several sequences\",\"editable\":\"\"},{\"id\":\"7\",\"extId\":\"7\",\"label\":\"Incorrect timecode\",\"group\":\"Timecode accuracy\",\"tooltip\":\"Offset > 3 s from the actual start or end of the topic\",\"editable\":\"\"}]",
     "data_type": "json",
     "token_url": null,
     "client_id": null,
@@ -40,7 +40,7 @@
   "enable_search": false,
   "children": [
          {
-      "name": "séquence_absente_avant",
+      "name": "missing_sequence_before",
       "type": "inputlabel",
       "data_categories": "search",
       "display_zone": "segment",
@@ -51,18 +51,18 @@
       },
       "display_config": {
         "required_value": false,
-        "label": "Commentaire",
+        "label": "Comment",
         "multiple_values": false,
         "order": 1,
         "default_value": "pi pi-external-link",
         "count_visibility": false
       },
       "enable_search": true,
-      "data_property": "séquence_absente_avant",
+      "data_property": "missing_sequence_before",
       "children": []
     },
      {
-      "name": "séquence_absente_apres",
+      "name": "missing_sequence_after",
       "type": "inputlabel",
       "data_categories": "search",
       "display_zone": "segment",
@@ -73,18 +73,18 @@
       },
       "display_config": {
         "required_value": false,
-        "label": "Commentaire",
+        "label": "Comment",
         "multiple_values": false,
         "order": 1,
         "default_value": "pi pi-external-link",
         "count_visibility": false
       },
       "enable_search": true,
-      "data_property": "séquence_absente_apres",
+      "data_property": "missing_sequence_after",
       "children": []
     },
      {
-      "name": "thématique_inventée",
+      "name": "invented_topic",
       "type": "inputlabel",
       "data_categories": "search",
       "display_zone": "segment",
@@ -95,18 +95,18 @@
       },
       "display_config": {
         "required_value": false,
-        "label": "Commentaire",
+        "label": "Comment",
         "multiple_values": false,
         "order": 1,
         "default_value": "pi pi-external-link",
         "count_visibility": false
       },
       "enable_search": true,
-      "data_property": "thématique_inventée",
+      "data_property": "invented_topic",
       "children": []
     },
      {
-      "name": "ordre_non_respecté",
+      "name": "order_not_respected",
       "type": "inputlabel",
       "data_categories": "search",
       "display_zone": "segment",
@@ -117,18 +117,18 @@
       },
       "display_config": {
         "required_value": false,
-        "label": "Commentaire",
+        "label": "Comment",
         "multiple_values": false,
         "order": 1,
         "default_value": "pi pi-external-link",
         "count_visibility": false
       },
       "enable_search": true,
-      "data_property": "ordre_non_respecté",
+      "data_property": "order_not_respected",
       "children": []
     },
      {
-      "name": "fusion_erronée",
+      "name": "wrong_merge",
       "type": "inputlabel",
       "data_categories": "search",
       "display_zone": "segment",
@@ -139,18 +139,18 @@
       },
       "display_config": {
         "required_value": false,
-        "label": "Commentaire",
+        "label": "Comment",
         "multiple_values": false,
         "order": 1,
         "default_value": "pi pi-external-link",
         "count_visibility": false
       },
       "enable_search": true,
-      "data_property": "fusion_erronée",
+      "data_property": "wrong_merge",
       "children": []
     },
      {
-      "name": "découpage_erronné",
+      "name": "wrong_split",
       "type": "inputlabel",
       "data_categories": "search",
       "display_zone": "segment",
@@ -161,18 +161,18 @@
       },
       "display_config": {
         "required_value": false,
-        "label": "Commentaire",
+        "label": "Comment",
         "multiple_values": false,
         "order": 1,
         "default_value": "pi pi-external-link",
         "count_visibility": false
       },
       "enable_search": true,
-      "data_property": "découpage_erronné",
+      "data_property": "wrong_split",
       "children": []
     },
      {
-      "name": "timecode_incorrect",
+      "name": "incorrect_timecode",
       "type": "inputlabel",
       "data_categories": "search",
       "display_zone": "segment",
@@ -183,14 +183,14 @@
       },
       "display_config": {
         "required_value": false,
-        "label": "Commentaire",
+        "label": "Comment",
         "multiple_values": false,
         "order": 1,
         "default_value": "pi pi-external-link",
         "count_visibility": false
       },
       "enable_search": true,
-      "data_property": "timecode_incorrect",
+      "data_property": "incorrect_timecode",
       "children": []
     }
   ]

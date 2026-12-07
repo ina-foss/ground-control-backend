@@ -1,20 +1,20 @@
 {
-  "name": "erreur_contenu",
+  "name": "content_error",
   "type": "listitems",
   "data_categories": "",
   "data_property": "research_base_item",
   "display_zone": "span_word",
   "available_plugins": {
-    "1": "information_inventée",
-    "2": "information_déformée",
-    "3": "attribution_erronée",
-    "4": "interprétation_abusive",
-    "5": "entité_nommée_fausse",
-    "6": "ton_inapproprié"
+    "1": "invented_information",
+    "2": "distorted_information",
+    "3": "wrong_attribution",
+    "4": "unfounded_interpretation",
+    "5": "wrong_named_entity",
+    "6": "inappropriate_tone"
   },
   "config_data": {
     "type": "plugin_static_data",
-    "data_source": "[{\"id\":\"1\",\"extId\":\"1\",\"label\":\"Information inventée\",\"group\":\"Fidélité à la source\",\"tooltip\":\"Fait, chiffre ou nom absent de la transcription\",\"editable\":\"\"},{\"id\":\"2\",\"extId\":\"2\",\"label\":\"Information déformée\",\"group\":\"Fidélité à la source\",\"tooltip\":\"Fait présent mais modifié (chiffre, date, sens inversé)\",\"editable\":\"\"},{\"id\":\"3\",\"extId\":\"3\",\"label\":\"Attribution erronée\",\"group\":\"Fidélité à la source\",\"tooltip\":\"Parole ou position attribuée à la mauvaise personne\",\"editable\":\"\"},{\"id\":\"4\",\"extId\":\"4\",\"label\":\"Interprétation abusive\",\"group\":\"Fidélité à la source\",\"tooltip\":\"Affirmation qui ne repose pas sur des éléments de la transcription\",\"editable\":\"\"},{\"id\":\"5\",\"extId\":\"5\",\"label\":\"Entité nommée fausse (PP)\",\"group\":\"Fidélité à la source\",\"tooltip\":\"Nom/Prénom mal orthographié dans le résumé\",\"editable\":\"\"},{\"id\":\"6\",\"extId\":\"6\",\"label\":\"Ton inapproprié\",\"group\":\"Qualité linguistique\",\"tooltip\":\"Prise de position vis-à-vis des propos rapportés. Ex : trop emphase\",\"editable\":\"\"}]",
+    "data_source": "[{\"id\":\"1\",\"extId\":\"1\",\"label\":\"Invented information\",\"group\":\"Faithfulness to the source\",\"tooltip\":\"Fact, figure or name absent from the transcript\",\"editable\":\"\"},{\"id\":\"2\",\"extId\":\"2\",\"label\":\"Distorted information\",\"group\":\"Faithfulness to the source\",\"tooltip\":\"Fact present but altered (figure, date, reversed meaning)\",\"editable\":\"\"},{\"id\":\"3\",\"extId\":\"3\",\"label\":\"Wrong attribution\",\"group\":\"Faithfulness to the source\",\"tooltip\":\"Statement or position attributed to the wrong person\",\"editable\":\"\"},{\"id\":\"4\",\"extId\":\"4\",\"label\":\"Unfounded interpretation\",\"group\":\"Faithfulness to the source\",\"tooltip\":\"Claim that is not supported by the transcript\",\"editable\":\"\"},{\"id\":\"5\",\"extId\":\"5\",\"label\":\"Wrong named entity (person)\",\"group\":\"Faithfulness to the source\",\"tooltip\":\"First or last name misspelled in the summary\",\"editable\":\"\"},{\"id\":\"6\",\"extId\":\"6\",\"label\":\"Inappropriate tone\",\"group\":\"Language quality\",\"tooltip\":\"Takes a stance on the reported statements, e.g. overly emphatic\",\"editable\":\"\"}]",
     "data_type": "json",
     "token_url": null,
     "client_id": null,
@@ -39,7 +39,7 @@
   "enable_search": false,
   "children": [
          {
-      "name": "information_inventée",
+      "name": "invented_information",
       "type": "inputlabel",
       "data_categories": "search",
       "display_zone": "span_word",
@@ -51,18 +51,18 @@
       },
       "display_config": {
         "required_value": false,
-        "label": "Commentaire",
+        "label": "Comment",
         "multiple_values": false,
         "order": 1,
         "default_value": "pi pi-external-link",
         "count_visibility": false
       },
       "enable_search": true,
-      "data_property": "information_inventée",
+      "data_property": "invented_information",
       "children": []
     },
      {
-      "name": "information_déformée",
+      "name": "distorted_information",
       "type": "inputlabel",
       "data_categories": "search",
       "display_zone": "span_word",
@@ -74,18 +74,18 @@
       },
       "display_config": {
         "required_value": false,
-        "label": "Commentaire",
+        "label": "Comment",
         "multiple_values": false,
         "order": 1,
         "default_value": "pi pi-external-link",
         "count_visibility": false
       },
       "enable_search": true,
-      "data_property": "information_déformée",
+      "data_property": "distorted_information",
       "children": []
     },
      {
-      "name": "attribution_erronée",
+      "name": "wrong_attribution",
       "type": "inputlabel",
       "data_categories": "search",
       "display_zone": "span_word",
@@ -97,18 +97,18 @@
       },
       "display_config": {
         "required_value": false,
-        "label": "Commentaire",
+        "label": "Comment",
         "multiple_values": false,
         "order": 1,
         "default_value": "pi pi-external-link",
         "count_visibility": false
       },
       "enable_search": true,
-      "data_property": "attribution_erronée",
+      "data_property": "wrong_attribution",
       "children": []
     },
      {
-      "name": "interprétation_abusive",
+      "name": "unfounded_interpretation",
       "type": "inputlabel",
       "data_categories": "search",
       "display_zone": "span_word",
@@ -120,18 +120,18 @@
       },
       "display_config": {
         "required_value": false,
-        "label": "Commentaire",
+        "label": "Comment",
         "multiple_values": false,
         "order": 1,
         "default_value": "pi pi-external-link",
         "count_visibility": false
       },
       "enable_search": true,
-      "data_property": "généralisation_abusive",
+      "data_property": "overgeneralization",
       "children": []
     },
      {
-      "name": "entité_nommée_fausse",
+      "name": "wrong_named_entity",
       "type": "inputlabel",
       "data_categories": "search",
       "display_zone": "span_word",
@@ -143,18 +143,18 @@
       },
       "display_config": {
         "required_value": false,
-        "label": "Commentaire",
+        "label": "Comment",
         "multiple_values": false,
         "order": 1,
         "default_value": "pi pi-external-link",
         "count_visibility": false
       },
       "enable_search": true,
-      "data_property": "entité_nommée_fausse",
+      "data_property": "wrong_named_entity",
       "children": []
     },
      {
-      "name": "ton_inapproprié",
+      "name": "inappropriate_tone",
       "type": "inputlabel",
       "data_categories": "search",
       "display_zone": "span_word",
@@ -166,14 +166,14 @@
       },
       "display_config": {
         "required_value": false,
-        "label": "Commentaire",
+        "label": "Comment",
         "multiple_values": false,
         "order": 1,
         "default_value": "pi pi-external-link",
         "count_visibility": false
       },
       "enable_search": true,
-      "data_property": "ton_inapproprié",
+      "data_property": "inappropriate_tone",
       "children": []
     }
   ]

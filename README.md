@@ -18,6 +18,32 @@ Ground Control API provides a robust backend infrastructure for managing ground 
 The system implements enterprise-grade security through SSO integration, comprehensive CORS policies, and structured configuration management.
 It features automated database migrations, testing coverage, and production-ready monitoring with OpenTelemetry integration.
 
+## Getting Started
+
+The quickest way to run the API locally only needs Docker (Docker Engine or Docker Desktop with
+Compose v2). It builds the application and starts it with PostgreSQL, Keycloak and the
+observability stack:
+
+```bash
+git clone https://github.com/ina-foss/ground-control-backend.git
+cd ground-control-backend
+docker compose -f .dev/app.yml up -d --build
+```
+
+The API and its Swagger documentation are then available on `http://localhost:8000/docs`.
+
+## Developer Guide
+
+Everything needed to work on the project is in the **[Developer Guide](docs/developer-guide.md)**:
+
+| Section | Content |
+|---|---|
+| [Quick Start with Docker Only](docs/developer-guide.md#quick-start-with-docker-only) | Run the backend alone, or the whole stack (backend + frontend), without installing Python |
+| [Creating an Example Project](docs/developer-guide.md#creating-an-example-project) | Populate a local stack with a demonstration annotation project (step, plugins, video task) |
+| [Local Python Setup](docs/developer-guide.md#local-python-setup) | Install with `uv`, run the server with hot reload, tests, linting, database migrations |
+| [Plugin Secret Encryption](docs/developer-guide.md#plugin-secret-encryption) | How plugin `client_secret` values are encrypted at rest |
+| [Troubleshooting](docs/developer-guide.md#troubleshooting) | CA certificate and proxy errors, Windows Git Bash, ports already in use |
+
 ## Key Technologies & Techniques
 
 - **[FastAPI](https://fastapi.tiangolo.com/)** - Modern, high-performance web framework with automatic API documentation
@@ -70,7 +96,7 @@ It features automated database migrations, testing coverage, and production-read
 
 ## Configuration
 
-The application uses environment-based configuration through the [`settings.py`](settings.py) file, which leverages Pydantic Settings for type-safe configuration management. All settings can be overridden using environment variables with the `GC_` prefix.
+The application uses environment-based configuration through the [`settings.py`](ina_ground_control/config/settings.py) file, which leverages Pydantic Settings for type-safe configuration management. All settings can be overridden using environment variables with the `GC_` prefix.
 
 ### Available Configuration Options
 

@@ -1,6 +1,6 @@
 {
-  "title": "Exemple Ground Control",
-  "description": "Projet de démonstration créé par create_example.py : une étape de segmentation vidéo avec une tâche pointant vers un MP4 local servi par le Nginx VOD du frontend. Sert à vérifier de bout en bout qu'une tâche vidéo s'ouvre et se lit dans l'interface d'annotation.",
+  "title": "Ground Control Example",
+  "description": "Demonstration project created by create_example.py: one span annotation step with a task pointing to a local MP4 file served by the frontend's Nginx VOD. Used to check end to end that a video task opens and plays in the annotation interface.",
   "status": "draft",
   "is_published": false,
   "empty_annotations": true,
