@@ -5,7 +5,6 @@ Defines Data Transfer Object (DTO) classes for step-related data structures.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,9 +17,9 @@ class StepCreate(BaseModel):
     """
 
     title: str
-    description: Optional[str]
+    description: str | None
     annotation_type: AnnotationType
-    pinned_at: Optional[datetime]
+    pinned_at: datetime | None
     status: Status
     project_id: int
     redundancy: int = Field(default=1, description="Number of annotations per task")
@@ -31,6 +30,13 @@ class StepCreate(BaseModel):
         default=False, description="Allow empty annotations"
     )
     max_tasks_per_person: int = Field(default=1, ge=1, description="Must be at least 1")
+    settings: dict | None = Field(
+        default=None,
+        description=(
+            "Type-specific settings. On create/update, a partial payload is "
+            "validated against the step type and completed with its defaults."
+        ),
+    )
 
 
 class StepDto(StepCreate):
@@ -39,8 +45,8 @@ class StepDto(StepCreate):
     """
 
     id: int
-    created_at: Optional[datetime]
-    updated_at: Optional[datetime]
+    created_at: datetime | None
+    updated_at: datetime | None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -52,8 +58,8 @@ class StepDetailDto(StepDto):
     Used in `/{project_id}` view
     """
 
-    tasks: Optional[list["TaskWithIdDto"]]
-    plugins: Optional[list["PluginWithIdDto"]]
+    tasks: list[TaskWithIdDto] | None
+    plugins: list[PluginWithIdDto] | None
 
 
 class StepProjectDto(BaseModel):
@@ -63,6 +69,11 @@ class StepProjectDto(BaseModel):
 
 class StepPluginDto(BaseModel):
     plugins: PluginWithIdDto
+
+
+class StepSummaryDto(BaseModel):
+    id: int
+    annotation_type: str
 
 
 from ina_ground_control.schemas.plugin_schemas import PluginWithIdDto

@@ -4,64 +4,35 @@ It includes routes for retrieving user data, utilizing the Keycloak middleware f
 authentication and permission checks.
 """
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from pydantic import EmailStr
 from sqlalchemy.orm import Session
 
 from ina_ground_control import get_db, logger
 from ina_ground_control.constants.roles import Permission
 from ina_ground_control.exception.exceptions import ErrorCode, GroundControlException
-from ina_ground_control.schemas.user_base_schemas import UserBaseDto
-from ina_ground_control.schemas.user_schemas import UserDto
-from ina_ground_control.services.user_service import (
-    create_user_crud,
-    get_user_by_email_crud,
-    get_users,
+from ina_ground_control.schemas.user_schemas import (
+    UserPreferenceDto,
+    UserPreferenceUpdateDto,
 )
+from ina_ground_control.services.user_preference_service import (
+    get_project_sort_order,
+    set_project_sort_order,
+)
+from ina_ground_control.services.user_service import get_user_by_email_crud
 
 router = APIRouter(tags=["user"])
 
 
-@router.get("/users", response_model=list[UserDto], response_model_by_alias=False)
-def read_users(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    """
-    Retrieve a list of users with pagination support.
-
-    Args:
-        skip (int): Number of users to skip.
-        limit (int): Maximum number of users to retrieve.
-
-    Returns:
-        List[UserDto]: A paginated list of user DTOs.
-    """
-    try:
-        users = get_users(db, skip=skip, limit=limit)
-        return users
-    except Exception as e:
-        logger.error("Failed to retrieve users: %s", e)
+def _authenticated_email(request: Request) -> str:
+    """Return the email of the authenticated user or raise a 404-like error."""
+    user = request.scope.get("user")
+    email = getattr(user, "email", None)
+    if not email:
         raise GroundControlException(
-            ErrorCode.GENERIC_CLIENT_ERROR, details="Failed to retrieve users"
-        ) from e
-
-
-@router.post("/user", response_model=UserDto, response_model_by_alias=False)
-def create_user(user: UserBaseDto, db: Session = Depends(get_db)):
-    """
-    Create a new User object in database
-    """
-    try:
-        return create_user_crud(db, user)
-    except Exception as e:
-        logger.error("Failed to create user: %s", e)
-        raise GroundControlException(
-            ErrorCode.GENERIC_CLIENT_ERROR, details="Failed to create user"
-        ) from e
-
-
-@router.get("/user/roles", response_model=Permission)
-def get_all_roles():
-    roles = Permission.CREATE_TASK_COMMENT
-    return roles
+            ErrorCode.RESOURCE_NOT_FOUND, resource="User", id="current"
+        )
+    return email
 
 
 @router.get("/user/")
@@ -75,3 +46,39 @@ def get_user_by_email(email: EmailStr, db: Session = Depends(get_db)):
         raise GroundControlException(
             ErrorCode.RESOURCE_NOT_FOUND, resource="User", id=email
         ) from e
+
+
+@router.get("/user/roles", response_model=Permission)
+def get_all_roles():
+    roles = Permission.CREATE_TASK_COMMENT
+    return roles
+
+
+@router.get("/user/preferences", response_model=UserPreferenceDto)
+def read_user_preferences(request: Request, db: Session = Depends(get_db)):
+    """Return the preferences of the authenticated user.
+
+    The preferences are strictly individual. A user who never saved any choice
+    gets the defaults, so the endpoint never fails for an existing user.
+    """
+    email = _authenticated_email(request)
+    return UserPreferenceDto(
+        user_email=email,
+        project_sort_order=get_project_sort_order(db, email),
+    )
+
+
+@router.put("/user/preferences", response_model=UserPreferenceDto)
+def update_user_preferences(
+    preferences: UserPreferenceUpdateDto,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Persist the preferences of the authenticated user.
+
+    The choice is stored per user (keyed by email), so it is restored after a
+    logout/login and never leaks to another user.
+    """
+    email = _authenticated_email(request)
+    preference = set_project_sort_order(db, email, preferences.project_sort_order)
+    return UserPreferenceDto.model_validate(preference)

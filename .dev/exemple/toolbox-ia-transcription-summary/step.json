@@ -1,0 +1,16 @@
+{
+  "title": "AI Toolbox — summary evaluation",
+  "description": "Evaluation of AI-generated summaries. Per segment: structure errors (missing or invented topic, order not respected, wrong merge or split, incorrect timecode). Per passage: content errors (invented or distorted information, wrong attribution, unfounded interpretation, wrong named entity, inappropriate tone). Each error comes with a comment.",
+  "annotation_type": "span",
+  "pinned_at": null,
+  "status": "draft",
+  "redundancy": 1,
+  "completeness_rate": 100,
+  "allow_empty_annotation": true,
+  "max_tasks_per_person": 1,
+  "settings": {
+    "mode": "multi",
+    "control_panel": true,
+    "ui": "new"
+  }
+}

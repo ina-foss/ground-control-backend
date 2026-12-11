@@ -1,0 +1,29 @@
+apiVersion: 1
+
+# Ground Control application Postgres — local dev only (.dev/postgresql.yml).
+# Feeds the state panels of 02-functional.json (projects, tasks, annotations,
+# completeness). The dashboards never write.
+# Devops note: in cluster, swap host/user/password for a read-only role
+# scoped to SELECT on ``project``, ``step``, ``task``, ``annotation`` and
+# ``annotation_task``.
+
+deleteDatasources:
+  - name: Ground Control Postgres
+    orgId: 1
+
+datasources:
+  - name: Ground Control Postgres
+    uid: gc-postgres
+    type: grafana-postgresql-datasource
+    access: proxy
+    orgId: 1
+    url: host.docker.internal:5432
+    user: postgres
+    jsonData:
+      database: ground_control_db
+      sslmode: disable
+      postgresVersion: 1700
+      timescaledb: false
+    secureJsonData:
+      password: ''
+    editable: true

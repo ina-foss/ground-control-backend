@@ -5,7 +5,6 @@ Defines Data Transfer Object (DTO) classes for project-related data structures.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -20,15 +19,17 @@ class ProjectBaseDto(BaseModel):
     Base DTO for project objects.
     """
 
-    title: Optional[str]
-    description: Optional[str]
-    status: Optional[Status]
-    is_published: Optional[bool]
-    empty_annotations: Optional[bool]
-    allow_skip: Optional[bool]
-    control_weights: Optional[int]
-    pinned_at: Optional[datetime]
+    title: str | None
+    description: str | None
+    status: Status | None
+    is_published: bool | None
+    empty_annotations: bool | None
+    allow_skip: bool | None
+    control_weights: int | None
+    pinned_at: datetime | None
     created_by: str
+    updated_at: datetime | None = None
+    updated_by: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -49,8 +50,8 @@ class ProjectDetailDto(ProjectWithIdDto):
     Used in `/dashboard` view
     """
 
-    created_at: Optional[datetime]
-    updated_at: Optional[datetime]
+    created_at: datetime | None
+    updated_at: datetime | None
     steps: list[StepDto]
     medias: list[MediaCreate]
 
@@ -62,24 +63,23 @@ class ProjectListDto(ProjectWithIdDto):
     Used in `/{project_id}` view
     """
 
-    created_at: Optional[datetime]
-    updated_at: Optional[datetime]
+    created_at: datetime | None
+    updated_at: datetime | None
     medias: list[MediaCreate]
-    # GC_ADMIN sees full steps and tasks
-    steps: Optional[list["StepDetailDto"]] = []
+    steps: list[StepDetailDto] | None = []
     # Non-admin users get a "single task" [0]
-    tasks_to_annotate: Optional[list["TaskWithIdDto"]] = None
+    tasks_to_annotate: list[TaskWithIdDto] | None = None
 
 
 class ProjectListDtoSummary(BaseModel):
     id: int
     created_by: str
     title: str
-    description: Optional[str]
+    description: str | None
     steps_count: int
-    status: Optional[Status]
-    created_at: Optional[datetime] = None
-    tasks_id_to_annotate: Optional[list[int]] = None
+    status: Status | None
+    created_at: datetime | None = None
+    tasks_id_to_annotate: list[int] | None = None
 
 
 class ProjectParametersResponse(BaseModel):
@@ -88,3 +88,12 @@ class ProjectParametersResponse(BaseModel):
     allow_empty_annotation: bool
     max_tasks_per_person: int
     allow_skip: bool
+
+
+class ProjectUpdateDto(BaseModel):
+    """
+    DTO used to update a project's title and description only.
+    """
+
+    title: str | None = None
+    description: str | None = None

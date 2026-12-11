@@ -1,0 +1,54 @@
+# Local Loki 3.x — single binary, filesystem storage, no auth.
+# Receives the backend logs (one JSON object per line) pushed by Fluent Bit.
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9095
+
+common:
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    # Pin the ring instance to the container's loopback. Default discovery
+    # walks eth0/en0/lo and rejects loopback addrs, leaving Loki with no
+    # candidate IP on hosts whose container iface isn't eth0 — crashes the
+    # query-scheduler ring at boot.
+    instance_addr: 127.0.0.1
+    kvstore:
+      store: inmemory
+
+# Dashboard refreshes issue many `[$__range]` queries: keep headroom in the
+# queue (same tuning as the Toolbox).
+query_scheduler:
+  max_outstanding_requests_per_tenant: 4096
+
+frontend:
+  max_outstanding_per_tenant: 4096
+
+limits_config:
+  max_query_parallelism: 32
+  split_queries_by_interval: 1h
+  # `detected_level` (Log Volume by Level panel) comes from the JSON "level" field
+  discover_log_levels: true
+  allow_structured_metadata: true
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+ruler:
+  alertmanager_url: http://localhost:9093
+
+analytics:
+  reporting_enabled: false

@@ -9,8 +9,6 @@ This module includes schemas for:
 
 from __future__ import annotations
 
-from typing import List, Optional
-
 from pydantic import BaseModel, ConfigDict, JsonValue
 
 from ina_ground_control.models.plugin.plugin_base import DataTypeEnum, PluginConfigType
@@ -39,9 +37,9 @@ class ConfigData(BaseModel):
     data_source: str
     data_type: DataTypeEnum
     # Auth fields
-    token_url: Optional[str] = None
-    client_id: Optional[str] = None
-    client_secret: Optional[str] = None
+    token_url: str | None = None
+    client_id: str | None = None
+    client_secret: str | None = None
     # Use ConfigDict for configuration
     model_config = ConfigDict(
         from_attributes=True, populate_by_name=True, extra="allow"
@@ -58,16 +56,17 @@ class DisplayConfig(BaseModel):
         order (int): The display order of the plugin.
     """
 
-    multiple_values: Optional[bool] = None
-    max_items: Optional[int] = None
-    order: Optional[int] = None
-    main_plugin: Optional[bool] = False
-    label: Optional[str] = None
-    default_value: Optional[str] = None
-    is_verifiable: Optional[bool] = False
-
+    multiple_values: bool | None = None
+    max_items: int | None = None
+    order: int | None = None
+    main_plugin: bool | None = False
+    label: str | None = None
+    default_value: str | None = None
+    is_verifiable: bool | None = False
+    is_required: bool | None = False
+    count_visibility: bool | None = True
     model_config = ConfigDict(
-        from_attributes=True, populate_by_name=True, extra="ignore"
+        from_attributes=True, populate_by_name=True, extra="allow"
     )
 
 
@@ -93,13 +92,13 @@ class PluginCreate(BaseModel):
     data_categories: str
     display_zone: DisplayZone
     step_id: int
-    available_plugins: Optional[JsonValue] = None
+    available_plugins: JsonValue | None = None
     config_data: ConfigData
-    display_config: Optional[DisplayConfig] = None
+    display_config: DisplayConfig | None = None
     # fields for embedded plugin
-    enable_search: Optional[bool] = False
-    data_property: Optional[str] = None
-    children: Optional[List["PluginCreate"]] = []
+    enable_search: bool | None = False
+    data_property: str | None = None
+    children: list[PluginCreate] | None = []
     # Use ConfigDict for configuration
     model_config = ConfigDict(
         from_attributes=True, populate_by_name=True, extra="ignore"
@@ -115,7 +114,7 @@ class PluginWithIdDto(PluginCreate):
     """
 
     id: int
-    children: Optional[List["PluginWithIdDto"]] = []  # type: ignore[assignment]
+    children: list[PluginWithIdDto] | None = []  # type: ignore[assignment]
 
 
 PluginWithIdDto.model_rebuild()

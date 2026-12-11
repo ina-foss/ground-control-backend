@@ -36,11 +36,15 @@ import subprocess
 
 
 def _git(*args: str) -> str:
-    return subprocess.check_output(
-        ["git", *args],
-        cwd=os.path.dirname(os.path.abspath(__file__)),
-        stderr=subprocess.DEVNULL,
-    ).decode().strip()
+    return (
+        subprocess.check_output(
+            ["git", *args],
+            cwd=os.path.dirname(os.path.abspath(__file__)),
+            stderr=subprocess.DEVNULL,
+        )
+        .decode()
+        .strip()
+    )
 
 
 def _slugify_branch(branch: str) -> str:
@@ -50,8 +54,10 @@ def _slugify_branch(branch: str) -> str:
 def compute_version() -> str:
     try:
         describe = _git("describe", "--tags", "--long")
-    except subprocess.CalledProcessError:
-        return "0.0.0.dev0"
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        # Container build contexts commonly omit both Git and .git metadata.
+        # Honor an explicit build version there, with a stable fallback.
+        return os.environ.get("version") or "0.0.0.dev0"
 
     m = re.match(r"^(.+)-(\d+)-g[0-9a-f]+$", describe)
     if not m:

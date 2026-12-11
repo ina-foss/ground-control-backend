@@ -14,9 +14,10 @@ Routes:
 
 from http import HTTPStatus
 
-from fastapi import APIRouter, HTTPException, status
-from fastapi.responses import PlainTextResponse
-from prometheus_client import generate_latest
+from fastapi import APIRouter, HTTPException, Request, status
+from fastapi.responses import Response
+from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest
+from prometheus_client.openmetrics import exposition as openmetrics
 from pydantic import BaseModel
 
 from ina_ground_control import get_application_version, logger, settings
@@ -60,27 +61,31 @@ def get_health() -> HealthCheck:
 @router.get(
     "/management/metrics",
     summary="Metrics",
-    response_description="Prometheus metrics in plain text format.",
+    response_description="Prometheus metrics, in OpenMetrics or plain text format.",
 )
-def get_health_metrics() -> PlainTextResponse:
+def get_health_metrics(request: Request) -> Response:
     """
     ## Fetch OpenTelemetry Metrics
     The `/management/metrics` endpoint exposes telemetry metrics that can be consumed
     by Prometheus or other monitoring systems for observability purposes.
 
+    When the `Accept` header asks for `application/openmetrics-text` (Prometheus
+    scrapes do), the OpenMetrics format is served: it is the only one carrying
+    the exemplars (TraceID) that link the latency metrics to Tempo.
+    Otherwise the Prometheus plain text format is served.
+
     Logs errors in case of unexpected issues while generating metrics.
 
     Returns:
-        PlainTextResponse: The Prometheus-compliant telemetry metrics in plain text format.
+        Response: The telemetry metrics.
     """
-    logger.info("Received request to fetch health metrics.")
     try:
-        # Generate Prometheus metrics
-        logger.info("Generating Prometheus OpenTelemetry metrics.")
-        metrics = generate_latest()
-        # Log successful metric generation
-        logger.info("Successfully generated Prometheus metrics.")
-        return PlainTextResponse(content=metrics)
+        if "application/openmetrics-text" in request.headers.get("accept", ""):
+            return Response(
+                content=openmetrics.generate_latest(REGISTRY),
+                media_type=openmetrics.CONTENT_TYPE_LATEST,
+            )
+        return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
     except Exception as e:
         # Log and handle any unexpected exceptions
         error_message = "Failed to fetch health metrics due to an unexpected error."

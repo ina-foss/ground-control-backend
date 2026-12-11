@@ -1,0 +1,197 @@
+{
+  "name": "structure_error",
+  "type": "listitems",
+  "data_categories": "",
+  "data_property": "research_base_item",
+  "display_zone": "segment",
+  "available_plugins": {
+    "1": "missing_sequence_before",
+    "2": "missing_sequence_after",
+    "3": "invented_topic",
+    "4": "order_not_respected",
+    "5": "wrong_merge",
+    "6": "wrong_split",
+    "7": "incorrect_timecode"
+  },
+  "config_data": {
+    "type": "plugin_static_data",
+    "data_source": "[{\"id\":\"1\",\"extId\":\"1\",\"label\":\"Missing topic (before)\",\"group\":\"Structure\",\"tooltip\":\"A topic covered in the broadcast is missing from the summary, before this one\",\"editable\":\"\"},{\"id\":\"2\",\"extId\":\"2\",\"label\":\"Missing topic (after)\",\"group\":\"Structure\",\"tooltip\":\"The last topic covered in the broadcast is missing from the summary\",\"editable\":\"\"},{\"id\":\"3\",\"extId\":\"3\",\"label\":\"Invented topic\",\"group\":\"Structure\",\"tooltip\":\"Topic present in the summary but not covered in the broadcast\",\"editable\":\"\"},{\"id\":\"4\",\"extId\":\"4\",\"label\":\"Order not respected\",\"group\":\"Order\",\"tooltip\":\"Sequences in a different order from the broadcast\",\"editable\":\"\"},{\"id\":\"5\",\"extId\":\"5\",\"label\":\"Wrong merge\",\"group\":\"Segmentation\",\"tooltip\":\"Several distinct topics merged into a single sequence\",\"editable\":\"\"},{\"id\":\"6\",\"extId\":\"6\",\"label\":\"Wrong split\",\"group\":\"Segmentation\",\"tooltip\":\"A single topic split into several sequences\",\"editable\":\"\"},{\"id\":\"7\",\"extId\":\"7\",\"label\":\"Incorrect timecode\",\"group\":\"Timecode accuracy\",\"tooltip\":\"Offset > 3 s from the actual start or end of the topic\",\"editable\":\"\"}]",
+    "data_type": "json",
+    "token_url": null,
+    "client_id": null,
+    "client_secret": null,
+    "search_query": "",
+    "response_id_key": "$[*].id",
+    "response_ext_id_key": "$[*].extId",
+    "response_label_key": "$[*].label",
+    "response_group_key": "$[*].group",
+    "response_tooltip_key": "$[*].tooltip",
+    "response_editable_key": "$[*].editable"
+  },
+  "display_config": {
+    "main_plugin": true,
+    "multiple_values": true,
+    "max_items": 4,
+    "order": 1,
+    "label": "Type",
+    "count_visibility": false,
+    "is_required": true
+  },
+  "enable_search": false,
+  "children": [
+         {
+      "name": "missing_sequence_before",
+      "type": "inputlabel",
+      "data_categories": "search",
+      "display_zone": "segment",
+      "config_data": {
+        "type": "plugin_wikidata",
+        "data_source": "https://www.wikidata.org/w/api.php",
+        "data_type": "json"
+      },
+      "display_config": {
+        "required_value": false,
+        "label": "Comment",
+        "multiple_values": false,
+        "order": 1,
+        "default_value": "pi pi-external-link",
+        "count_visibility": false
+      },
+      "enable_search": true,
+      "data_property": "missing_sequence_before",
+      "children": []
+    },
+     {
+      "name": "missing_sequence_after",
+      "type": "inputlabel",
+      "data_categories": "search",
+      "display_zone": "segment",
+      "config_data": {
+        "type": "plugin_wikidata",
+        "data_source": "https://www.wikidata.org/w/api.php",
+        "data_type": "json"
+      },
+      "display_config": {
+        "required_value": false,
+        "label": "Comment",
+        "multiple_values": false,
+        "order": 1,
+        "default_value": "pi pi-external-link",
+        "count_visibility": false
+      },
+      "enable_search": true,
+      "data_property": "missing_sequence_after",
+      "children": []
+    },
+     {
+      "name": "invented_topic",
+      "type": "inputlabel",
+      "data_categories": "search",
+      "display_zone": "segment",
+      "config_data": {
+        "type": "plugin_wikidata",
+        "data_source": "https://www.wikidata.org/w/api.php",
+        "data_type": "json"
+      },
+      "display_config": {
+        "required_value": false,
+        "label": "Comment",
+        "multiple_values": false,
+        "order": 1,
+        "default_value": "pi pi-external-link",
+        "count_visibility": false
+      },
+      "enable_search": true,
+      "data_property": "invented_topic",
+      "children": []
+    },
+     {
+      "name": "order_not_respected",
+      "type": "inputlabel",
+      "data_categories": "search",
+      "display_zone": "segment",
+      "config_data": {
+        "type": "plugin_wikidata",
+        "data_source": "https://www.wikidata.org/w/api.php",
+        "data_type": "json"
+      },
+      "display_config": {
+        "required_value": false,
+        "label": "Comment",
+        "multiple_values": false,
+        "order": 1,
+        "default_value": "pi pi-external-link",
+        "count_visibility": false
+      },
+      "enable_search": true,
+      "data_property": "order_not_respected",
+      "children": []
+    },
+     {
+      "name": "wrong_merge",
+      "type": "inputlabel",
+      "data_categories": "search",
+      "display_zone": "segment",
+      "config_data": {
+        "type": "plugin_wikidata",
+        "data_source": "https://www.wikidata.org/w/api.php",
+        "data_type": "json"
+      },
+      "display_config": {
+        "required_value": false,
+        "label": "Comment",
+        "multiple_values": false,
+        "order": 1,
+        "default_value": "pi pi-external-link",
+        "count_visibility": false
+      },
+      "enable_search": true,
+      "data_property": "wrong_merge",
+      "children": []
+    },
+     {
+      "name": "wrong_split",
+      "type": "inputlabel",
+      "data_categories": "search",
+      "display_zone": "segment",
+      "config_data": {
+        "type": "plugin_wikidata",
+        "data_source": "https://www.wikidata.org/w/api.php",
+        "data_type": "json"
+      },
+      "display_config": {
+        "required_value": false,
+        "label": "Comment",
+        "multiple_values": false,
+        "order": 1,
+        "default_value": "pi pi-external-link",
+        "count_visibility": false
+      },
+      "enable_search": true,
+      "data_property": "wrong_split",
+      "children": []
+    },
+     {
+      "name": "incorrect_timecode",
+      "type": "inputlabel",
+      "data_categories": "search",
+      "display_zone": "segment",
+      "config_data": {
+        "type": "plugin_wikidata",
+        "data_source": "https://www.wikidata.org/w/api.php",
+        "data_type": "json"
+      },
+      "display_config": {
+        "required_value": false,
+        "label": "Comment",
+        "multiple_values": false,
+        "order": 1,
+        "default_value": "pi pi-external-link",
+        "count_visibility": false
+      },
+      "enable_search": true,
+      "data_property": "incorrect_timecode",
+      "children": []
+    }
+  ]
+}

@@ -2,6 +2,11 @@
 # This configuration builds the FastAPI application and all required services
 name: ground-control
 
+# Observability stack (Prometheus, Tempo, Loki, Grafana on http://localhost:3001),
+# started with the application. monitoring.yml can still be run on its own.
+include:
+  - monitoring.yml
+
 networks:
   ground-control-network:
     driver: bridge
@@ -12,6 +17,8 @@ services:
     build:
       context: ..
       dockerfile: .dev/Dockerfile
+      secrets:
+        - ca-cert-bundle
     container_name: ground-control-api
     ports:
       - "8000:8000"
@@ -23,6 +30,10 @@ services:
       - GC_SERVER_PORT=8000
       - GC_DEBUG=true
       - GC_LOG_LEVEL=info
+      # Local-only: lets the Alembic migrations seed the roles and grant them
+      # to the default admin user. Never set this in staging/production.
+      - GC_ENVIRONMENT=local
+      - GC_LOCAL_ADMIN_EMAIL=admin@localhost.com
 
       # Database Configuration
       - GC_DB_SERVER=postgresql+psycopg2
@@ -32,6 +43,9 @@ services:
       - GC_DB_PASSWORD=
       - GC_DB_PORT=5432
 
+      # Plugin secret encryption (Fernet key).
+      - GC_SECRET_ENCRYPTION_KEY=${GC_SECRET_ENCRYPTION_KEY:-}
+
       # SSO Configuration
       - GC_SSO_URL=http://keycloak:9080
       - GC_SSO_REALM=ground_control
@@ -39,11 +53,21 @@ services:
       - GC_SSO_CLIENT_SECRET=internal
 
       # CORS Settings
-      - GC_CORS_ALLOW_ORIGINS=["http://localhost"]
+      - GC_CORS_ALLOW_ORIGINS=["http://localhost:3000", "http://localhost:8000"]
       - GC_CORS_ALLOW_CREDENTIALS=true
-      - GC_CORS_ALLOW_METHODS=["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+      - GC_CORS_ALLOW_METHODS=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
       - GC_CORS_ALLOW_HEADERS=["*"]
 
+      # Observability: spans pushed to Tempo (.dev/monitoring.yml)
+      - GC_OTEL_TRACES_ENABLED=true
+      - GC_OTEL_SERVICE_NAME=ground-control-backend
+      - GC_OTEL_PROJECT=ground-control
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318
+      # Direct push of the events / request logs to the local Loki (no collector locally)
+      - GC_LOKI_URL=http://host.docker.internal:3100/loki/api/v1/push
+
+    extra_hosts:
+      - host.docker.internal:host-gateway
     volumes:
       - ./static:/app/static
       - ./docs/_build:/app/docs/_build
@@ -56,7 +80,8 @@ services:
       - ground-control-network
     restart: unless-stopped
     healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:8000/management/health" ]
+      # curl is not installed in the python:slim image
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/management/health')" ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -77,3 +102,6 @@ services:
       - ground-control-network
 volumes:
   keycloak-data:
+secrets:
+  ca-cert-bundle:
+    file: ${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}

@@ -14,7 +14,6 @@ class Role(str, Enum):
     Each role corresponds to specific permissions.
     """
 
-    GC_ADMIN = "admin"
     GC_PROJECT_OWNER = "project_owner"
 
 
@@ -124,6 +123,8 @@ class Permission(str, Enum):
     :type CREATE_PLUGIN: str
     :ivar DELETE_PLUGIN: Permission string to delete a plugin.
     :type DELETE_PLUGIN: str
+    :ivar UPDATE_PLUGIN: Permission string to update a plugin.
+    :type UPDATE_PLUGIN: str
     :ivar READ_PLUGIN: Permission string to read a single plugin.
     :type READ_PLUGIN: str
     :ivar GET_TRANSCRIPTION: Permission string to get a transcription.
@@ -177,7 +178,6 @@ class Permission(str, Enum):
     """
 
     # Project
-    ADMIN_PROJECT = f"{GROUND_CONTROL}:{Resource.PROJECT.value}:{Role.GC_ADMIN.value}"
     CREATE_PROJECT = f"{GROUND_CONTROL}:{Resource.PROJECT.value}:{Action.CREATE.value}"
     READ_PROJECTS = f"{GROUND_CONTROL}:{Resource.PROJECT.value}:{Action.READ_ALL.value}"
     READ_PROJECT = f"{GROUND_CONTROL}:{Resource.PROJECT.value}:{Action.READ.value}"
@@ -217,6 +217,7 @@ class Permission(str, Enum):
     READ_PLUGINS = f"{GROUND_CONTROL}:{Resource.PLUGIN.value}:{Action.READ_ALL.value}"
     CREATE_PLUGIN = f"{GROUND_CONTROL}:{Resource.PLUGIN.value}:{Action.CREATE.value}"
     DELETE_PLUGIN = f"{GROUND_CONTROL}:{Resource.PLUGIN.value}:{Action.DELETE.value}"
+    UPDATE_PLUGIN = f"{GROUND_CONTROL}:{Resource.PLUGIN.value}:{Action.UPDATE.value}"
     READ_PLUGIN = f"{GROUND_CONTROL}:{Resource.PLUGIN.value}:{Action.READ.value}"
     # Ressource
     GET_TRANSCRIPTION = (
@@ -256,6 +257,7 @@ class Permission(str, Enum):
     GET_USER_BY_EMAIL = (
         f"{GROUND_CONTROL}:{Resource.USER.value}:{Action.GET_USER_BY_EMAIL.value}"
     )
+    ACCESS_CONTROL = f"{GROUND_CONTROL}:access-control:manage"
 
     @staticmethod
     def get_value_if_exists(value: str):
@@ -286,3 +288,25 @@ class Permission(str, Enum):
             bool: True if the value exists in the Permission enum; False otherwise.
         """
         return value in (e.value for e in Permission)
+
+
+ROLE_DESCRIPTION_NAMESPACE = "roles"
+
+
+def role_description_key(role_name: str) -> str:
+    """
+    Build the i18n translation key used as a role's ``description``.
+
+    The back-end never stores or serves translated text: ``role.description``
+    holds a key that the front-end resolves through its own i18n catalog, so
+    the key is derived deterministically from the role/permission name
+    (``ground-control:project:create`` -> ``roles.project.create.description``).
+
+    Args:
+        role_name (str): The role name (typically a ``Permission`` value).
+
+    Returns:
+        str: The translation key to store as the role's description.
+    """
+    suffix = role_name.removeprefix(f"{GROUND_CONTROL}:").replace(":", ".")
+    return f"{ROLE_DESCRIPTION_NAMESPACE}.{suffix}.description"

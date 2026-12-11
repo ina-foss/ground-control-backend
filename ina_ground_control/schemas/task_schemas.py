@@ -5,7 +5,6 @@ Defines Data Transfer Object (DTO) classes for task-related data structures.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -20,15 +19,15 @@ class TaskBaseDto(BaseModel):
     """
 
     name: str
-    instruction: Optional[str] = ""
+    instruction: str | None = ""
     data_type: TaskDataType
     status: Status
-    previous_status: Optional[Status] = None
-    lead_time: Optional[int]
+    previous_status: Status | None = None
+    lead_time: int | None
     step_id: int
     media_id: int
-    documentation: Optional[str] = ""
-    expiration_date: Optional[datetime] = None
+    documentation: str | None = ""
+    expiration_date: datetime | None = None
     redundancy: int = 1
     priority: int = 0
 
@@ -41,7 +40,7 @@ class TaskWithIdDto(TaskBaseDto):
     """
 
     id: int
-    created_at: Optional[datetime]
+    created_at: datetime | None
     annotations: list[AnnotationWithIdDto] = []
 
 
@@ -60,11 +59,26 @@ class TaskListDto(TaskCreateDto):
     """
 
     id: int
-    created_at: Optional[datetime]
-    updated_at: Optional[datetime]
+    created_at: datetime | None
+    updated_at: datetime | None
     task_comments: list[TaskCommentDto] = []
-    step: Optional[StepProjectDto]
-    media: Optional[MediaDto]
+    step: StepProjectDto | None
+    media: MediaDto | None
+    annotations: list[AnnotationWithIdDto]
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TaskListPerStep(TaskCreateDto):
+    """
+    DTO for listing tasks, extending TaskCreateDto with additional
+     fields relevant for listing tasks.
+    """
+
+    id: int
+    created_at: datetime | None
+    updated_at: datetime | None
+    task_comments: list[TaskCommentDto] = []
     annotations: list[AnnotationWithIdDto]
 
     model_config = ConfigDict(from_attributes=True)
@@ -80,7 +94,7 @@ class PaginatedTasksDTO(BaseModel):
     Contains a list of task requests and the total number of records available.
     """
 
-    task_requests: List[TaskListDto]
+    task_requests: list[TaskListDto]
     total_records: int
 
 

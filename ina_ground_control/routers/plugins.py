@@ -21,16 +21,16 @@ Dependencies:
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
-from fastapi_keycloak_middleware import (
-    AuthorizationResult,
-    CheckPermissions,
-    MatchStrategy,
-)
+from fastapi_keycloak_middleware import AuthorizationResult
 from sqlalchemy.orm import Session
 
 from ina_ground_control import get_db, logger
 from ina_ground_control.constants.roles import Permission
 from ina_ground_control.exception.exceptions import ErrorCode, GroundControlException
+from ina_ground_control.ina_user_admin.middleware import MatchStrategy
+from ina_ground_control.ina_user_admin.middleware.auth_dependencies import (
+    CheckPermissionsFromDB,
+)
 from ina_ground_control.models.plugin.plugin_autocomplete_value_dto import (
     PluginAutocompleteValueDTO,
 )
@@ -42,6 +42,7 @@ from ina_ground_control.services.plugin_service import (
     get_plugin_by_id,
     get_plugins_crud,
     get_plugins_search,
+    update_plugin_crud,
 )
 
 router = APIRouter(tags=["plugin"])
@@ -81,7 +82,11 @@ def search_plugins(plugin_id: int, query: str, db: Session = Depends(get_db)):
     response_model=list[PluginWithIdDto],
 )
 def read_plugins(
-    db: Session = Depends(get_db), step_id=int, plugin_type=str, zone=str
+    db: Session = Depends(get_db),
+    step_id=int,
+    plugin_type=str,
+    zone=str,
+    # pylint: disable=invalid-name
 ) -> list[Plugin]:
     """Retrieve a list of plugins with pagination support."""
     plugins = get_plugins_crud(db, step_id=step_id, plugin_type=plugin_type, zone=zone)
@@ -93,6 +98,7 @@ def read_all_plugins(
     step_id: int,
     zone: Annotated[list[DisplayZone], Query()],
     db: Session = Depends(get_db),
+    # pylint: disable=invalid-name
 ) -> list[Plugin]:
     """
     Retrieve plugins for a given step and display zone,
@@ -104,7 +110,14 @@ def read_all_plugins(
 
 # add new plugin
 @router.post("/plugin", response_model=PluginWithIdDto)
-def create_plugin(plugin: PluginCreate, db: Session = Depends(get_db)):
+def create_plugin(
+    plugin: PluginCreate,
+    db: Session = Depends(get_db),
+    _authorization_result: AuthorizationResult = Depends(
+        CheckPermissionsFromDB([Permission.CREATE_PLUGIN.value], MatchStrategy.AND)
+    ),
+    # pylint: disable=invalid-name
+):
     """
     Create a new plugin.
 
@@ -123,6 +136,31 @@ def create_plugin(plugin: PluginCreate, db: Session = Depends(get_db)):
         ) from e
 
 
+# update an existing plugin
+@router.patch(
+    "/plugin/{plugin_id}",
+    status_code=status.HTTP_200_OK,
+    response_model=PluginWithIdDto,
+)
+def update_plugin(
+    plugin_id: int,
+    plugin: PluginCreate,
+    db: Session = Depends(get_db),
+    _authorization_result: AuthorizationResult = Depends(
+        CheckPermissionsFromDB([Permission.UPDATE_PLUGIN.value], MatchStrategy.AND)
+    ),
+    # pylint: disable=invalid-name
+):
+    """Update an existing plugin by ID."""
+    updated_plugin = update_plugin_crud(plugin_id, plugin, db)
+    if updated_plugin is None:
+        logger.error("Failed to update plugin with id: %d", plugin_id)
+        raise GroundControlException(
+            ErrorCode.RESOURCE_NOT_FOUND, resource="Plugin", id=plugin_id
+        )
+    return updated_plugin
+
+
 @router.delete(
     "/plugin/{plugin_id}",
     status_code=status.HTTP_200_OK,
@@ -132,9 +170,7 @@ def delete_plugin(
     plugin_id: int,
     db: Session = Depends(get_db),
     _authorization_result: AuthorizationResult = Depends(
-        CheckPermissions(
-            [Permission.DELETE_PLUGIN.value], match_strategy=MatchStrategy.AND
-        )
+        CheckPermissionsFromDB([Permission.DELETE_PLUGIN.value], MatchStrategy.AND)
     ),
     # pylint: disable=invalid-name
 ):

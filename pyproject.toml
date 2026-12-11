@@ -3,11 +3,12 @@ name = "ina-ground-control"
 dynamic = ["version"]
 description = "INA Ground Control"
 authors = [
+    { name = "Denis RAKULAN", email = "drakulan-prestataire@ina.fr" },
     { name = "Pablo RATOUIT", email = "pratouit-prestataire@ina.fr" },
     { name = "Benjamin ELKAYS", email = "belkays@ina.fr" },
     { name = "Molka JELASSI", email = "mjelassi-prestataire@ina.fr" },
-    { name = "Denis RAKULAN", email = "drakulan-prestataire@ina.fr" },
-    { name = "HOUNAIDA REKIK", email = "hrekik-prestataire@ina.fr" },
+    { name = "Hounaida REKIK", email = "hrekik-prestataire@ina.fr" },
+    { name = "Aziza Melouani", email = "amelouani-prestataire@ina.fr" },
 ]
 readme = "README.md"
 requires-python = ">=3.11"
@@ -31,7 +32,6 @@ dependencies = [
     "pydantic>=2.10,<3.0.0",
     # Remove pinned pydantic-core - let pydantic manage its own core version
     "pydantic[email]",
-    "sqlalchemy>=2.0.35",
     "uvicorn[standard]==0.42.0",
     "psycopg2-binary",
     "requests>=2.32.0",
@@ -50,6 +50,16 @@ dependencies = [
     "sparqlwrapper>=2.0.0",
     "httpx==0.28.1",
     "cryptography>=45.0.4",
+    "sqlmodel>=0.0.39",
+    # SQLAlchemy 2.1 change le driver PostgreSQL par défaut (psycopg v3)
+    "sqlalchemy>=2.0,<2.1",
+    "rapidfuzz>=3.14.5",
+    "prometheus-client>=0.21.1",
+    "opentelemetry-exporter-otlp-proto-http==1.40.0",
+    "opentelemetry-instrumentation-logging==0.61b0",
+    "opentelemetry-instrumentation-requests==0.61b0",
+    "opentelemetry-instrumentation-httpx==0.61b0",
+    "python-logging-loki==0.3.1",
 ]
 
 [project.optional-dependencies]
@@ -82,7 +92,7 @@ Documentation = "https://git.infra.sas.ina/ia/code/ground-control/docs.git"
 "Bug Tracker" = "https://git.infra.sas.ina/ia/code/ground-control/backend/issues"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling<1.32"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
@@ -136,6 +146,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "jsonpath_ng.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "logging_loki.*"
 ignore_missing_imports = true
 
 [tool.black]

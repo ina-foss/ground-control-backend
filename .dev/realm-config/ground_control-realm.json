@@ -415,15 +415,6 @@
           "attributes": {}
         },
         {
-          "id": "d7fe6591-522c-41ce-bd2c-932ed64f2df2",
-          "name": "ground-control:plugin:read_all",
-          "description": "Read all plugins",
-          "composite": false,
-          "clientRole": true,
-          "containerId": "e8ead713-f166-41cf-8e96-d34a8e705ab8",
-          "attributes": {}
-        },
-        {
           "id": "3aeb3dd4-c948-41f6-b06a-6a4b0237f2e2",
           "name": "ground-control:tag:update",
           "description": "Update tag",
@@ -481,15 +472,6 @@
           "id": "46162c6c-12f3-4666-ad50-cbbab2833db3",
           "name": "ground-control:user:read_all",
           "description": "Read all users",
-          "composite": false,
-          "clientRole": true,
-          "containerId": "e8ead713-f166-41cf-8e96-d34a8e705ab8",
-          "attributes": {}
-        },
-        {
-          "id": "a1b2c3d4-1111-4aaa-b111-000000000001",
-          "name": "ground-control:project:admin",
-          "description": "Administrate a project",
           "composite": false,
           "clientRole": true,
           "containerId": "e8ead713-f166-41cf-8e96-d34a8e705ab8",
@@ -1099,15 +1081,6 @@
           "attributes": {}
         },
         {
-          "id": "84870ccd-acb4-4b43-abb4-f36c0f5100b2",
-          "name": "ground-control:plugin:read_all",
-          "description": "Read all plugins",
-          "composite": false,
-          "clientRole": true,
-          "containerId": "6e8deddb-b4d6-4e2e-b389-b397d3f74fcd",
-          "attributes": {}
-        },
-        {
           "id": "68680843-4148-490c-8a52-0af38b6c865b",
           "name": "ground-control:annotation:finish_annotation",
           "description": "Mark annotation as finished",
@@ -1138,15 +1111,6 @@
           "id": "bf08be3a-31d0-4cf7-9a8a-b486c76ca24d",
           "name": "ground-control:step:delete",
           "description": "Delete step",
-          "composite": false,
-          "clientRole": true,
-          "containerId": "6e8deddb-b4d6-4e2e-b389-b397d3f74fcd",
-          "attributes": {}
-        },
-        {
-          "id": "b2c3d4e5-2222-4bbb-c222-000000000001",
-          "name": "ground-control:project:admin",
-          "description": "Administrate a project",
           "composite": false,
           "clientRole": true,
           "containerId": "6e8deddb-b4d6-4e2e-b389-b397d3f74fcd",
@@ -1251,15 +1215,6 @@
         {
           "id": "bb153879-2065-43de-b307-810eb7dd9563",
           "name": "ground-control:project:create",
-          "description": "",
-          "composite": false,
-          "clientRole": true,
-          "containerId": "6cc5a716-0880-47dc-b714-9a4967246b2f",
-          "attributes": {}
-        },
-        {
-          "id": "bb153879-2065-43de-b307-810eb7dd9598",
-          "name": "ground-control:project:admin",
           "description": "",
           "composite": false,
           "clientRole": true,
@@ -1914,7 +1869,7 @@
       "consentRequired": false,
       "standardFlowEnabled": true,
       "implicitFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
+      "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": false,
       "publicClient": true,
       "frontchannelLogout": false,
@@ -3561,7 +3516,6 @@
         "account": [
           "view-profile",
           "manage-account",
-          "ground-control:project:admin",
           "ground-control:project:create",
           "ground-control:project:update",
           "ground-control:project:delete",

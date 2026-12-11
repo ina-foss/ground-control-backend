@@ -28,7 +28,6 @@ dist/
 conf.ini
 junit_*
 venv/
-data/
 *-priv.pem
 *-pub.pem
 .vscode/
@@ -41,7 +40,8 @@ htmlcov/
 docs/_build
 *.iml
 .venv
-.evn
+.env
 .env.local
+.env.local.old
 .env.prod
 .run
